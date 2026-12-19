@@ -66,17 +66,17 @@ export const toast = {
 }
 
 const TONE_CLASS: Record<ToastTone, string> = {
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  error: 'border-red-200 bg-red-50 text-red-700',
-  warning: 'border-amber-200 bg-amber-50 text-amber-800',
-  info: 'border-ink-border-strong bg-stone-900 text-white'
+  success: 'border-ink-border-strong bg-ink-surface text-ink-text',
+  error: 'border-ink-danger-border bg-ink-surface text-ink-text',
+  warning: 'border-ink-warning-border bg-ink-surface text-ink-text',
+  info: 'border-ink-border-strong bg-ink-surface text-ink-text'
 }
 
 const DOT_CLASS: Record<ToastTone, string> = {
-  success: 'bg-emerald-500',
-  error: 'bg-red-500',
-  warning: 'bg-amber-500',
-  info: 'bg-amber-400'
+  success: 'bg-ink-success',
+  error: 'bg-ink-danger-solid',
+  warning: 'bg-ink-warning',
+  info: 'bg-ink-primary'
 }
 
 function ToastCard({ item }: { item: ToastItem }) {
@@ -103,7 +103,7 @@ function ToastCard({ item }: { item: ToastItem }) {
             void item.action?.onClick()
             toast.dismiss(item.id)
           }}
-          className="transition-ink shrink-0 rounded-md bg-amber-500 px-3 py-1 text-xs font-medium text-stone-900 hover:bg-amber-400"
+          className="transition-ink shrink-0 rounded-control bg-ink-primary px-3 py-1 text-xs font-medium text-ink-on-primary hover:bg-ink-primary-hover"
         >
           {item.action.label}
         </button>

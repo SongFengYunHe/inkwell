@@ -15,10 +15,12 @@ export function IconButton({ label, active = false, className, type = 'button', 
       title={label}
       aria-pressed={active || undefined}
       className={cn(
-        'transition-ink inline-flex h-8 w-8 items-center justify-center rounded-lg text-sm',
-        'focus-visible:ring-2 focus-visible:ring-ink-primary/60 focus-visible:outline-none',
+        'transition-ink inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-sm',
+        'focus-visible:ring-2 focus-visible:ring-ink-primary/45 focus-visible:outline-none',
         'disabled:cursor-not-allowed disabled:opacity-40',
-        active ? 'bg-ink-surface-2 text-ink-text' : 'text-ink-muted hover:bg-ink-surface-2',
+        active
+          ? 'bg-ink-primary-soft text-ink-primary'
+          : 'text-ink-muted hover:bg-ink-surface-2 hover:text-ink-text',
         className
       )}
       {...rest}

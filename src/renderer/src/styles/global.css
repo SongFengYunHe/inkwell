@@ -4,51 +4,97 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * M13-A 设计令牌（Design Tokens）
+ * M16 设计令牌（Design Tokens）· 现代简洁浅色（默认）+ 深色同构映射
  * ---------------------------------------------------------------
- * 语义色 / 圆角 / 阴影集中在主题层，组件内不再写魔法值。
+ * 颜色、圆角、阴影、字体集中在主题层；组件不写魔法值。
  * 颜色走「@theme → var(--ink-*)」两级：@theme 生成 Tailwind 工具类
- * （bg-ink-surface / border-ink-border / text-ink-muted …），运行时的
- * --ink-* 变量在 .dark 下整体切换，因此深浅主题只需改这一处。
+ * （bg-ink-surface / border-ink-border / text-ink-muted …），
+ * 运行时的 --ink-* 变量在 .dark 下整体切换。
  */
 @theme {
   --color-ink-bg: var(--ink-bg);
   --color-ink-surface: var(--ink-surface);
   --color-ink-surface-2: var(--ink-surface-2);
+  --color-ink-surface-3: var(--ink-surface-3);
   --color-ink-border: var(--ink-border);
   --color-ink-border-strong: var(--ink-border-strong);
   --color-ink-text: var(--ink-text);
   --color-ink-muted: var(--ink-muted);
   --color-ink-subtle: var(--ink-subtle);
 
-  /* 语义状态色（主/次/危险/成功/警告/禁用） */
+  /* 强调色（单一主色）与语义色 */
   --color-ink-primary: var(--ink-primary);
+  --color-ink-primary-hover: var(--ink-primary-hover);
+  --color-ink-primary-soft: var(--ink-primary-soft);
+  --color-ink-primary-border: var(--ink-primary-border);
+  --color-ink-on-primary: var(--ink-on-primary);
   --color-ink-danger: var(--ink-danger);
+  --color-ink-danger-solid: var(--ink-danger-solid);
+  --color-ink-danger-solid-hover: var(--ink-danger-solid-hover);
+  --color-ink-danger-soft: var(--ink-danger-soft);
+  --color-ink-danger-border: var(--ink-danger-border);
   --color-ink-success: var(--ink-success);
+  --color-ink-success-soft: var(--ink-success-soft);
+  --color-ink-success-border: var(--ink-success-border);
   --color-ink-warning: var(--ink-warning);
+  --color-ink-warning-soft: var(--ink-warning-soft);
+  --color-ink-warning-border: var(--ink-warning-border);
+  --color-ink-overlay: var(--ink-overlay);
 
-  /* 圆角刻度 */
-  --radius-card: 0.75rem;
-  --radius-panel: 1rem;
+  /* 圆角刻度：控件 / 卡片 / 弹层 */
+  --radius-control: 0.5rem;
+  --radius-card: 0.625rem;
+  --radius-panel: 0.875rem;
 
-  /* 阴影刻度 */
-  --shadow-card: 0 1px 2px 0 rgb(28 25 23 / 0.06);
-  --shadow-overlay: 0 24px 48px -12px rgb(28 25 23 / 0.35);
+  /* 阴影刻度：静态卡片极轻，浮层中等扩散 */
+  --shadow-card: 0 1px 2px rgb(16 18 27 / 0.04), 0 1px 3px rgb(16 18 27 / 0.05);
+  --shadow-overlay: 0 16px 40px -12px rgb(16 18 27 / 0.22), 0 4px 12px rgb(16 18 27 / 0.08);
+
+  /* 字体：界面系统无衬线；正文提供无衬线 / 宋体两档（待 M17 定稿） */
+  --font-sans: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI',
+    'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+  --font-editor-sans: var(--font-sans);
+  --font-editor-serif: 'Songti SC', 'STSong', 'SimSun', 'Noto Serif SC', 'Source Han Serif SC', serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, Consolas, 'Courier New', monospace;
 }
 
 :root {
-  --ink-bg: #f7f6f3;
+  /* 中性色阶（冷调） */
+  --ink-bg: #f6f6f7;
   --ink-surface: #ffffff;
-  --ink-surface-2: #fafaf9;
-  --ink-border: #e7e5e4;
-  --ink-border-strong: #d6d3d1;
-  --ink-text: #292524;
-  --ink-muted: #78716c;
-  --ink-subtle: #a8a29e;
-  --ink-primary: #d97706;
+  --ink-surface-2: #f4f4f5;
+  --ink-surface-3: #ebebee;
+  --ink-border: #e8e8ea;
+  --ink-border-strong: #d7d7dd;
+  --ink-text: #1c1c1f;
+  --ink-muted: #5f606a;
+  --ink-subtle: #9a9aa4;
+
+  /* 主色：墨蓝靛（单一强调色） */
+  --ink-primary: #4f46e5;
+  --ink-primary-hover: #4338ca;
+  --ink-primary-soft: #eef0ff;
+  --ink-primary-border: #d9ddfb;
+  --ink-on-primary: #ffffff;
+
+  /* 语义色 */
   --ink-danger: #dc2626;
-  --ink-success: #059669;
-  --ink-warning: #d97706;
+  --ink-danger-solid: #dc2626;
+  --ink-danger-solid-hover: #b91c1c;
+  --ink-danger-soft: #fef2f2;
+  --ink-danger-border: #fad4d4;
+  --ink-success: #047857;
+  --ink-success-soft: #ecfdf5;
+  --ink-success-border: #c3ecdc;
+  --ink-warning: #b45309;
+  --ink-warning-soft: #fffbeb;
+  --ink-warning-border: #f8e3b6;
+
+  --ink-overlay: rgb(15 17 26 / 0.36);
+  --ink-selection: rgb(79 70 229 / 0.18);
+
+  /* 正文排版（M17 前默认宋体；切换 html[data-editor-font] 可对比） */
+  --ink-editor-font: var(--font-editor-serif);
 
   /* 动效令牌：时长与缓动曲线集中在此 */
   --duration-fast: 120ms;
@@ -58,18 +104,41 @@
 }
 
 .dark {
-  --ink-bg: #191716;
-  --ink-surface: #24211f;
-  --ink-surface-2: #1f1d1b;
-  --ink-border: #3a3633;
-  --ink-border-strong: #4a4541;
-  --ink-text: #e7e5e4;
-  --ink-muted: #a8a29e;
-  --ink-subtle: #8f8a85;
-  --ink-primary: #fbbf24;
-  --ink-danger: #fca5a5;
-  --ink-success: #6ee7b7;
-  --ink-warning: #fcd34d;
+  --ink-bg: #0f1012;
+  --ink-surface: #17181b;
+  --ink-surface-2: #1e2024;
+  --ink-surface-3: #26282e;
+  --ink-border: #2a2c32;
+  --ink-border-strong: #3a3d45;
+  --ink-text: #edeef1;
+  --ink-muted: #a3a6b0;
+  --ink-subtle: #71747f;
+
+  --ink-primary: #6366f1;
+  --ink-primary-hover: #818cf8;
+  --ink-primary-soft: #1d2040;
+  --ink-primary-border: #343b7a;
+  --ink-on-primary: #ffffff;
+
+  --ink-danger: #f87171;
+  --ink-danger-solid: #dc2626;
+  --ink-danger-solid-hover: #ef4444;
+  --ink-danger-soft: #2a1717;
+  --ink-danger-border: #5a2c2c;
+  --ink-success: #34d399;
+  --ink-success-soft: #10261f;
+  --ink-success-border: #1f4a3a;
+  --ink-warning: #fbbf24;
+  --ink-warning-soft: #2a2110;
+  --ink-warning-border: #5a4620;
+
+  --ink-overlay: rgb(0 0 0 / 0.58);
+  --ink-selection: rgb(99 102 241 / 0.35);
+  color-scheme: dark;
+}
+
+html[data-editor-font='sans'] {
+  --ink-editor-font: var(--font-editor-sans);
 }
 
 /* 统一过渡：组件一律用 .transition-ink，避免各页自写 duration/ease 魔法值 */
@@ -87,15 +156,30 @@ body,
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-text);
+  background-color: var(--ink-bg);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* 阅读器级正文排版（M1 起用于正文 Tab） */
-.reader-body {
-  font-family: 'Songti SC', 'SimSun', 'Source Han Serif SC', serif;
+::selection {
+  background-color: var(--ink-selection);
+}
+
+/* 正文排版（M16 起由 --ink-editor-font 控制字体档） */
+.reader-body,
+.editor-prose {
+  font-family: var(--ink-editor-font);
   line-height: 1.9;
   letter-spacing: 0.01em;
+}
+
+/* 数字统一等宽，避免字数/进度跳动 */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* 克制动效：只用于面板/对话框入场 */
@@ -130,158 +214,155 @@ body {
 /* 细滚动条，深浅色自适应 */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #d6d3d1 transparent;
-}
-
-.dark * {
-  scrollbar-color: #4a4541 transparent;
+  scrollbar-color: var(--ink-border-strong) transparent;
 }
 
 /*
- * 深色主题：应用现有组件大量使用 stone/amber 语义色，
- * 这里在 .dark 作用域内统一重映射，避免逐个组件改类名。
- * 未分层的规则优先级高于 Tailwind 的 utilities 层，无需 !important。
+ * 历史组件兼容层（M13 之前各页大量使用 stone / amber / emerald / red 语义类）。
+ * 这里统一重映射到新令牌 —— 阴影、圆角、字体换新后旧页面也能保持同一套观感，
+ * 待 M17 / M18 重写页面时逐步替换为 ink-* 令牌类。未分层规则优先于 utilities。
  */
-.dark {
-  color-scheme: dark;
+.bg-white {
+  background-color: var(--ink-surface);
+}
+.bg-stone-50,
+.bg-stone-50\/60,
+.bg-white\/70 {
+  background-color: var(--ink-surface-2);
+}
+.bg-stone-100 {
+  background-color: var(--ink-bg);
+}
+.bg-stone-200 {
+  background-color: var(--ink-surface-3);
+}
+.bg-stone-300 {
+  background-color: var(--ink-border-strong);
+}
+.text-stone-900 {
+  color: var(--ink-text);
+}
+.text-stone-800 {
+  color: var(--ink-text);
+}
+.text-stone-700 {
+  color: var(--ink-text);
+}
+.text-stone-600 {
+  color: var(--ink-muted);
+}
+.text-stone-500 {
+  color: var(--ink-muted);
+}
+.text-stone-400 {
+  color: var(--ink-subtle);
+}
+.border-stone-100,
+.border-stone-200 {
+  border-color: var(--ink-border);
+}
+.border-stone-300 {
+  border-color: var(--ink-border-strong);
+}
+.divide-stone-200 > :not(:last-child) {
+  border-color: var(--ink-border);
 }
 
-.dark body {
-  background-color: #191716;
-  color: #e7e5e4;
+/* 旧主色 amber → 新主色 */
+.bg-amber-50,
+.bg-amber-50\/50,
+.bg-amber-50\/60,
+.bg-amber-100 {
+  background-color: var(--ink-primary-soft);
+}
+.bg-amber-400,
+.bg-amber-500 {
+  background-color: var(--ink-primary);
+}
+.text-amber-500,
+.text-amber-600,
+.text-amber-700,
+.text-amber-800,
+.text-amber-900 {
+  color: var(--ink-primary);
+}
+.border-amber-200,
+.border-amber-300,
+.border-amber-400,
+.border-amber-500 {
+  border-color: var(--ink-primary-border);
+}
+.border-amber-500 {
+  border-color: var(--ink-primary);
 }
 
-/* 表面 */
-.dark .bg-white {
-  background-color: #24211f;
+/* 旧状态色 → 语义令牌 */
+.bg-emerald-50,
+.bg-emerald-100 {
+  background-color: var(--ink-success-soft);
 }
-.dark .bg-stone-50 {
-  background-color: #1f1d1b;
+.text-emerald-600,
+.text-emerald-700,
+.text-emerald-800 {
+  color: var(--ink-success);
 }
-.dark .bg-stone-50\/60 {
-  background-color: rgba(31, 29, 27, 0.6);
+.border-emerald-200,
+.border-emerald-300 {
+  border-color: var(--ink-success-border);
 }
-.dark .bg-stone-100 {
-  background-color: #1f1d1b;
+.bg-red-50,
+.bg-red-100 {
+  background-color: var(--ink-danger-soft);
 }
-.dark .bg-stone-200 {
-  background-color: #332f2c;
+.bg-red-500,
+.bg-red-600 {
+  background-color: var(--ink-danger-solid);
 }
-.dark .bg-stone-300 {
-  background-color: #4a4541;
+.text-red-500,
+.text-red-600,
+.text-red-700 {
+  color: var(--ink-danger);
 }
-.dark .bg-stone-900 {
-  background-color: #3f3b39;
-}
-
-/* 文字 */
-.dark .text-stone-900 {
-  color: #f5f5f4;
-}
-.dark .text-stone-800 {
-  color: #e7e5e4;
-}
-.dark .text-stone-700 {
-  color: #d6d3d1;
-}
-.dark .text-stone-600 {
-  color: #c9c5c1;
-}
-.dark .text-stone-500 {
-  color: #a8a29e;
-}
-.dark .text-stone-400 {
-  color: #8f8a85;
+.border-red-200,
+.border-red-300 {
+  border-color: var(--ink-danger-border);
 }
 
-/* 描边 */
-.dark .border-stone-100 {
-  border-color: #322e2b;
+/* 常见 hover / focus 变体的重映射 */
+.hover\:bg-stone-50:hover,
+.hover\:bg-stone-100:hover,
+.hover\:bg-stone-200:hover {
+  background-color: var(--ink-surface-2);
 }
-.dark .border-stone-200 {
-  border-color: #3a3633;
+.hover\:bg-white\/70:hover {
+  background-color: var(--ink-surface-2);
 }
-.dark .border-stone-300 {
-  border-color: #4a4541;
+.hover\:bg-amber-400:hover,
+.hover\:bg-amber-500:hover,
+.hover\:bg-amber-600:hover {
+  background-color: var(--ink-primary-hover);
 }
-
-/* 语义色：状态与提示 */
-.dark .bg-amber-50 {
-  background-color: #3a2e15;
+.hover\:bg-emerald-100:hover {
+  background-color: var(--ink-success-soft);
 }
-.dark .bg-amber-50\/50 {
-  background-color: rgba(58, 46, 21, 0.5);
+.hover\:bg-red-50:hover,
+.hover\:bg-red-100:hover,
+.hover\:bg-red-500:hover,
+.hover\:bg-red-600:hover {
+  background-color: var(--ink-danger-solid-hover);
 }
-.dark .bg-amber-100 {
-  background-color: #4a3a1a;
+.hover\:text-stone-700:hover,
+.hover\:text-stone-800:hover,
+.hover\:text-stone-900:hover {
+  color: var(--ink-text);
 }
-.dark .bg-red-50 {
-  background-color: #3b1e1e;
-}
-.dark .bg-red-100 {
-  background-color: #4a2424;
-}
-.dark .bg-emerald-50 {
-  background-color: #14301f;
-}
-
-.dark .text-amber-600 {
-  color: #fbbf24;
-}
-.dark .text-amber-700 {
-  color: #fcd34d;
-}
-.dark .text-amber-800 {
-  color: #fde68a;
-}
-.dark .text-emerald-600 {
-  color: #6ee7b7;
-}
-.dark .text-emerald-700 {
-  color: #6ee7b7;
-}
-.dark .text-emerald-800 {
-  color: #a7f3d0;
-}
-.dark .text-red-600 {
-  color: #fca5a5;
-}
-.dark .text-red-700 {
-  color: #fca5a5;
-}
-
-.dark .border-amber-200 {
-  border-color: #5a4620;
-}
-.dark .border-amber-300 {
-  border-color: #6b5320;
-}
-.dark .border-red-200 {
-  border-color: #5a2a2a;
-}
-.dark .border-emerald-200 {
-  border-color: #1f4a33;
-}
-
-/* hover 态 */
-.dark .hover\:bg-stone-50:hover {
-  background-color: #26231f;
-}
-.dark .hover\:bg-stone-700:hover {
-  background-color: #57534e;
-}
-.dark .hover\:bg-white\/70:hover {
-  background-color: rgba(36, 33, 31, 0.7);
-}
-.dark .hover\:bg-red-50:hover {
-  background-color: #3b1e1e;
-}
-.dark .hover\:bg-red-100:hover {
-  background-color: #4a2424;
+.focus\:border-amber-400:focus,
+.focus\:border-amber-500:focus {
+  border-color: var(--ink-primary);
 }
 
 /*
- * M13-A 动效预算：尊重系统「减少动态效果」偏好。
+ * 动效预算：尊重系统「减少动态效果」偏好。
  * 专注模式 / 长列表下由组件自行降级动画；这里兜底全局开关。
  */
 @media (prefers-reduced-motion: reduce) {
@@ -296,7 +377,7 @@ body {
 }
 
 /*
- * M14-A 动效预算（应用内）：专注 / 沉浸写作时由 App 在 <html> 上挂 .motion-lite，
+ * 动效预算（应用内）：专注 / 沉浸写作时由 App 在 <html> 上挂 .motion-lite，
  * 与系统偏好「减少动态效果」效果一致——长会话下少做合成动画，降低无谓渲染开销。
  */
 .motion-lite *,

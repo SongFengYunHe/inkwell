@@ -54,7 +54,7 @@ export function Splitter({
       <span
         aria-hidden="true"
         className={cn(
-          'transition-ink absolute inset-y-0 w-2 group-hover:bg-amber-400/40',
+          'transition-ink absolute inset-y-0 w-2 group-hover:bg-ink-primary/30',
           side === 'left' ? '-left-0.5' : '-right-0.5'
         )}
       />

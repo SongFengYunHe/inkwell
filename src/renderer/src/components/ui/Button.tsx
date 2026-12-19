@@ -7,18 +7,19 @@ export type ButtonSize = 'sm' | 'md'
 
 /*
  * 四级按钮（主/次/危险/幽灵）唯一实现。
- * 历史缺陷的根因之一就是各页各自写按钮样式，同一动作长相/行为不一致。
+ * M16：全部收口到设计令牌（ink-primary / ink-border / ink-surface…），不写死色值。
  */
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'border border-transparent bg-stone-900 text-white hover:bg-stone-700',
-  secondary: 'border border-ink-border bg-ink-surface text-ink-muted hover:bg-ink-surface-2',
-  danger: 'border border-transparent bg-red-600 text-white hover:bg-red-500',
-  ghost: 'border border-transparent text-ink-muted hover:bg-ink-surface-2'
+  primary:
+    'border border-transparent bg-ink-primary text-ink-on-primary shadow-card hover:bg-ink-primary-hover',
+  secondary: 'border border-ink-border bg-ink-surface text-ink-text hover:border-ink-border-strong hover:bg-ink-surface-2',
+  danger: 'border border-transparent bg-ink-danger-solid text-white hover:bg-ink-danger-solid-hover',
+  ghost: 'border border-transparent text-ink-muted hover:bg-ink-surface-2 hover:text-ink-text'
 }
 
 const SIZE: Record<ButtonSize, string> = {
-  sm: 'gap-1.5 px-3 py-1.5 text-xs',
-  md: 'gap-2 px-4 py-2 text-sm'
+  sm: 'h-8 gap-1.5 px-3 text-xs',
+  md: 'h-9 gap-2 px-4 text-sm'
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -43,8 +44,8 @@ export function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'transition-ink inline-flex items-center justify-center rounded-lg font-medium',
-        'focus-visible:ring-2 focus-visible:ring-ink-primary/60 focus-visible:outline-none',
+        'transition-ink inline-flex shrink-0 items-center justify-center rounded-control font-medium whitespace-nowrap',
+        'focus-visible:ring-2 focus-visible:ring-ink-primary/45 focus-visible:outline-none',
         'disabled:cursor-not-allowed disabled:opacity-40',
         VARIANT[variant],
         SIZE[size],

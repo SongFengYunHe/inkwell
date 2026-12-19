@@ -83,7 +83,7 @@ export function Modal({
   return (
     <div
       className={cn(
-        'fixed inset-0 z-50 flex bg-stone-900/40',
+        'fixed inset-0 z-50 flex bg-ink-overlay',
         full ? 'items-stretch justify-stretch' : 'items-center justify-center p-6'
       )}
       onMouseDown={(event) => {
@@ -96,17 +96,17 @@ export function Modal({
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
         className={cn(
-          'animate-fade-in flex min-h-0 flex-col overflow-hidden bg-ink-surface shadow-overlay',
+          'animate-fade-in flex min-h-0 flex-col overflow-hidden border border-ink-border bg-ink-surface shadow-overlay',
           full ? '' : 'w-full rounded-panel',
           SIZE[size],
           className
         )}
       >
         {(title || dismissable) && (
-          <header className="flex items-start gap-3 border-b border-ink-border px-5 py-3.5">
+          <header className="flex items-start gap-3 border-b border-ink-border px-5 py-4">
             <div className="min-w-0 flex-1">
-              {title && <h2 className="truncate text-sm font-medium text-ink-text">{title}</h2>}
-              {description && <p className="mt-0.5 text-xs text-ink-muted">{description}</p>}
+              {title && <h2 className="truncate text-[15px] font-semibold text-ink-text">{title}</h2>}
+              {description && <p className="mt-1 text-xs leading-5 text-ink-muted">{description}</p>}
             </div>
             {dismissable && <IconButton label="关闭" onClick={() => closeRef.current()} className="-mr-1 shrink-0">✕</IconButton>}
           </header>
@@ -115,7 +115,7 @@ export function Modal({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
 
         {footer && (
-          <footer className="flex items-center justify-end gap-2 border-t border-ink-border bg-ink-surface-2 px-5 py-3">
+          <footer className="flex items-center justify-end gap-2 border-t border-ink-border px-5 py-3">
             {footer}
           </footer>
         )}

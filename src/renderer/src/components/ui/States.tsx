@@ -78,11 +78,11 @@ export function ErrorState({
 export type BadgeTone = 'neutral' | 'primary' | 'success' | 'danger' | 'warning'
 
 const BADGE_TONE: Record<BadgeTone, string> = {
-  neutral: 'bg-ink-surface-2 text-ink-muted border-ink-border',
-  primary: 'bg-amber-50 text-amber-700 border-amber-200',
-  success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  danger: 'bg-red-50 text-red-700 border-red-200',
-  warning: 'bg-amber-50 text-amber-800 border-amber-200'
+  neutral: 'border-ink-border bg-ink-surface-2 text-ink-muted',
+  primary: 'border-ink-primary-border bg-ink-primary-soft text-ink-primary',
+  success: 'border-ink-success-border bg-ink-success-soft text-ink-success',
+  danger: 'border-ink-danger-border bg-ink-danger-soft text-ink-danger',
+  warning: 'border-ink-warning-border bg-ink-warning-soft text-ink-warning'
 }
 
 /** 统一徽标：状态 / 计数 / 标签 */
@@ -98,7 +98,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] leading-4',
+        'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] leading-4 font-medium',
         BADGE_TONE[tone],
         className
       )}

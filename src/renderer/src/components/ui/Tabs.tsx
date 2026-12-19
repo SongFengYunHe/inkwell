@@ -92,10 +92,10 @@ export function Tabs<K extends string>({
             }}
             className={cn(
               'transition-ink -mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm',
-              'focus-visible:ring-2 focus-visible:ring-ink-primary/60 focus-visible:outline-none',
+              'focus-visible:ring-2 focus-visible:ring-ink-primary/45 focus-visible:outline-none',
               'disabled:cursor-not-allowed disabled:opacity-40',
               selected
-                ? 'border-amber-500 font-medium text-ink-text'
+                ? 'border-ink-primary font-medium text-ink-text'
                 : 'border-transparent text-ink-muted hover:text-ink-text'
             )}
           >

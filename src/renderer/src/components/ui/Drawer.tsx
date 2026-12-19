@@ -43,7 +43,7 @@ export function Drawer({
     <>
       {isOverlay && (
         <div
-          className="animate-fade fixed inset-0 z-40 bg-stone-900/30"
+          className="animate-fade fixed inset-0 z-40 bg-ink-overlay"
           onMouseDown={() => closeRef.current?.()}
           aria-hidden="true"
         />
