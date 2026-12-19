@@ -27,7 +27,6 @@ import type {
   TruthFiles
 } from '@shared/types'
 import { create } from 'zustand'
-import { HABIT_RECENT_MAX, readHabits } from '../habits'
 
 export type View = 'bookshelf' | 'workspace' | 'settings'
 
@@ -97,13 +96,9 @@ interface AppState {
   exportResult: ExportResult | null
   /** M5：深浅主题 */
   theme: Theme
-  /** M5：专注模式（隐藏所有 chrome，只留正文） */
-  focusMode: boolean
 
   setTheme: (theme: Theme) => void
   toggleTheme: () => void
-  setFocusMode: (on: boolean) => void
-  toggleFocusMode: () => void
 
   setView: (view: View) => void
   clearError: () => void
@@ -118,6 +113,8 @@ interface AppState {
 
   saveBrief: (input: BriefSaveInput) => Promise<void>
   removeBrief: (id: number) => Promise<void>
+  /** M17：删除整章（细纲 + 该章所有正文版本），然后回到最近的可用章节 */
+  removeChapter: (chapterNo: number) => Promise<void>
   expandBrief: (input: BriefExpandInput) => Promise<BriefSuggestion | null>
   saveDraft: (input: DraftSaveInput) => Promise<void>
   /** R10：按章按需加载正文 */
@@ -158,6 +155,8 @@ interface AppState {
   acceptPipeline: () => Promise<void>
   rejectPipeline: () => Promise<void>
   steerPipeline: (guidance: string) => Promise<void>
+  /** M17：放弃断点，不再提示「继续 / 放弃」 */
+  discardPipelineRun: () => Promise<void>
   handlePipelineEvent: (event: PipelineEvent) => void
   clearPipelineNotice: () => void
   loadLastRun: () => Promise<void>
@@ -170,17 +169,15 @@ interface AppState {
   openExportDir: (path: string) => Promise<void>
   clearExportResult: () => void
 
-  /* ----------------------------- M13：UI 偏好与习惯画像 ----------------------------- */
-  /** 来自 ui_pref 表的键值偏好（布局记忆 / 命令使用计数 / 工具栏 pin） */
+  /* ----------------------------- M13 / M17：UI 偏好 ----------------------------- */
+  /** 来自 ui_pref 表的键值偏好（工作区 Binder 宽度 / 折叠态 / 章节 Tab 等） */
   prefs: Record<string, string>
   /** 偏好是否已从库中读过一次（工作区据此决定何时恢复布局，避免用空值覆盖记忆） */
   prefsLoaded: boolean
   loadPrefs: () => Promise<void>
   /** 乐观更新 + 后台落库；失败不打断界面（偏好丢了也只是回到默认布局） */
   setPref: (key: string, value: string) => void
-  /** 记录一次命令使用（工具栏按「频次 × 最近」动态排序） */
-  recordCommandUse: (id: string) => void
-  /** 重置习惯画像与布局记忆（设置页「重置」入口） */
+  /** 重置 UI 偏好（回到默认布局） */
   resetPrefs: () => Promise<void>
 }
 
@@ -248,7 +245,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   truth: null,
   exportResult: null,
   theme: initialTheme(),
-  focusMode: false,
   prefs: {},
   prefsLoaded: false,
 
@@ -261,8 +257,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     localStorage.setItem(THEME_KEY, theme)
     set({ theme })
   },
-  setFocusMode: (on) => set({ focusMode: on }),
-  toggleFocusMode: () => set({ focusMode: !get().focusMode }),
 
   setView: (view) => set({ view }),
   clearError: () => set({ error: null }),
@@ -336,6 +330,43 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (target) set({ notice: `已删除第 ${target.chapterNo} 章细纲` })
   },
 
+  removeChapter: async (chapterNo) => {
+    const { activeProjectId, briefs, drafts, currentChapterNo } = get()
+    if (activeProjectId === null) return
+    const brief = briefs.find((item) => item.chapterNo === chapterNo) ?? null
+    const chapterDrafts = drafts.filter((item) => item.chapterNo === chapterNo)
+    if (!brief && chapterDrafts.length === 0) {
+      // 只是尚未落库的新建章：直接从当前选择移走
+      const rest = new Set<number>()
+      briefs.forEach((item) => rest.add(item.chapterNo))
+      drafts.forEach((item) => rest.add(item.chapterNo))
+      rest.delete(chapterNo)
+      const next = [...rest].sort((a, b) => a - b).find((no) => no > chapterNo) ?? [...rest].sort((a, b) => a - b).pop() ?? 1
+      if (currentChapterNo === chapterNo) get().setCurrentChapter(next)
+      return
+    }
+
+    const ok = await guardOk(set, async () => {
+      if (brief) {
+        // 后端 deleteBrief 会同时软删该章全部正文版本
+        await window.inkwell.brief.remove(brief.id)
+      } else {
+        for (const item of chapterDrafts) await window.inkwell.draft.remove(item.id)
+      }
+    })
+    if (!ok) return
+    await Promise.all([get().reloadBriefs(), get().reloadDrafts()])
+    if (currentChapterNo === chapterNo) {
+      const rest = new Set<number>()
+      get().briefs.forEach((item) => rest.add(item.chapterNo))
+      get().drafts.forEach((item) => rest.add(item.chapterNo))
+      const sorted = [...rest].sort((a, b) => a - b)
+      const next = sorted.find((no) => no > chapterNo) ?? sorted[sorted.length - 1] ?? 1
+      get().setCurrentChapter(next)
+    }
+    set({ notice: `已删除第 ${chapterNo} 章` })
+  },
+
   expandBrief: async (input) => {
     const suggestion = await guard(set, () => window.inkwell.brief.expand(input))
     return suggestion ?? null
@@ -344,11 +375,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   saveDraft: async (input) => {
     const saved = await guard(set, () => window.inkwell.draft.save(input))
     if (!saved) return
-    const key = `${saved.chapterNo}:${saved.version}`
-    const buffers = { ...get().draftBuffers }
-    delete buffers[key]
-    set({ currentDraft: saved, draftBuffers: buffers })
+    set({ currentDraft: saved })
+    // 先刷新列表再清理暂存键：首版保存（无版本 → v1）时避免「正文列表还没有该章」造成一帧空稿；
+    // 仅当暂存与已落盘内容一致时才删，保留保存期间新输入的字符。
     await get().reloadDrafts()
+    const buffers = { ...get().draftBuffers }
+    const versionKey = `${saved.chapterNo}:${saved.version}`
+    const newKey = `${saved.chapterNo}:0`
+    if (buffers[versionKey] === saved.content) delete buffers[versionKey]
+    if (buffers[newKey] === saved.content) delete buffers[newKey]
+    set({ draftBuffers: buffers })
   },
 
   /** R10：按章按需拉取正文 */
@@ -606,11 +642,24 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ pipelineNotice: '已注入本章要求，将从下一章起生效' })
   },
 
+  discardPipelineRun: async () => {
+    const projectId = get().activeProjectId
+    if (projectId === null) return
+    await guardOk(set, () => window.inkwell.pipeline.discard(projectId))
+    set({ lastRun: null, pipelineNotice: null })
+  },
+
   handlePipelineEvent: (event) => {
     const pipeline = get().pipeline
     if (!pipeline || pipeline.requestId !== event.requestId) return
 
     if (event.type === 'progress') {
+      // M17：暂停后主进程不会再发 done/error —— 把运行态收成「可续跑断点」，
+      // 由底部条的「继续 / 放弃」接管，而不是一直占着连写状态条。
+      if (event.run?.status === 'paused') {
+        set({ pipeline: null, lastRun: event.run, pipelineNotice: event.message })
+        return
+      }
       set({ pipeline: { requestId: event.requestId, run: event.run, message: event.message } })
       return
     }
@@ -714,15 +763,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     void window.inkwell.pref.set({ key, value }).catch(() => {
       /* 偏好落库失败不打断写作：下次启动回落到默认布局即可 */
     })
-  },
-
-  recordCommandUse: (id) => {
-    const habits = readHabits(get().prefs)
-    const usage = { ...habits.usage, [id]: (habits.usage[id] ?? 0) + 1 }
-    const recent = [id, ...habits.recent.filter((item) => item !== id)].slice(0, HABIT_RECENT_MAX)
-    set({ prefs: { ...get().prefs, 'cmd:usage': JSON.stringify(usage), 'cmd:recent': JSON.stringify(recent) } })
-    void window.inkwell.pref.set({ key: 'cmd:usage', value: JSON.stringify(usage) }).catch(() => {})
-    void window.inkwell.pref.set({ key: 'cmd:recent', value: JSON.stringify(recent) }).catch(() => {})
   },
 
   resetPrefs: async () => {

@@ -47,6 +47,7 @@ export const IpcChannel = {
   pipelineAccept: 'pipeline:accept',
   pipelineReject: 'pipeline:reject',
   pipelineLatest: 'pipeline:latest',
+  pipelineDiscard: 'pipeline:discard',
   /** 主进程 → 渲染进程的连写进度推送通道 */
   pipelineEvent: 'pipeline:event',
   /** 单书库启动 */

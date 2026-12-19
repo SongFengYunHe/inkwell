@@ -99,6 +99,7 @@ const api: InkwellApi = {
     accept: (requestId: string) => ipcRenderer.invoke(IpcChannel.pipelineAccept, requestId),
     reject: (requestId: string) => ipcRenderer.invoke(IpcChannel.pipelineReject, requestId),
     latest: (projectId: number) => ipcRenderer.invoke(IpcChannel.pipelineLatest, projectId),
+    discard: (projectId: number) => ipcRenderer.invoke(IpcChannel.pipelineDiscard, projectId),
     onEvent: (listener: (event: PipelineEvent) => void) => {
       const handler = (_event: IpcRendererEvent, payload: PipelineEvent): void => listener(payload)
       ipcRenderer.on(IpcChannel.pipelineEvent, handler)

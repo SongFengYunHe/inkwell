@@ -1,17 +1,16 @@
 /**
- * M13-C 快捷键规范与速查（单一事实来源）。
+ * M17 精简快捷键规范与速查（单一事实来源）。
  *
- * 修饰键分区（全局统一，禁止各页随意发明）：
- *   Ctrl+*       全局动作
- *   Ctrl+Shift+* 面板 / 布局切换
- *   Alt+*        局部动作（当前面板内）
- *   Esc          统一关闭 / 取消
- *   ?            唤起本速查表
+ * 分区约定：
+ *   Ctrl+*   全局 / 工作区动作
+ *   Alt+*    章节导航
+ *   ?        唤起速查表（Esc 统一关闭弹层）
+ *   F2 / Delete 在左侧目录树聚焦到章节行时生效
  */
 
 export interface ShortcutSpec {
   id: string
-  group: '全局' | '工作区'
+  group: '全局' | '工作区' | '编辑器'
   keys: string
   label: string
 }
@@ -22,16 +21,14 @@ export const SHORTCUTS: ShortcutSpec[] = [
   { id: 'settings', group: '全局', keys: 'Ctrl+,', label: '打开设置' },
   { id: 'bookshelf', group: '全局', keys: 'Ctrl+B', label: '返回书架' },
   { id: 'theme', group: '全局', keys: 'Ctrl+Shift+D', label: '切换深浅主题' },
-  { id: 'panel1', group: '工作区', keys: 'Ctrl+Shift+1', label: '切到「细纲」' },
-  { id: 'panel2', group: '工作区', keys: 'Ctrl+Shift+2', label: '切到「设定与大纲」' },
-  { id: 'panel3', group: '工作区', keys: 'Ctrl+Shift+3', label: '切到「正文」' },
-  { id: 'panel4', group: '工作区', keys: 'Ctrl+Shift+4', label: '切到「记忆」' },
-  { id: 'focus', group: '工作区', keys: 'Alt+F', label: '专注模式开关' },
-  { id: 'preset1', group: '工作区', keys: 'Alt+1', label: '布局预设：专注写作' },
-  { id: 'preset2', group: '工作区', keys: 'Alt+2', label: '布局预设：对照写作' },
-  { id: 'preset3', group: '工作区', keys: 'Alt+3', label: '布局预设：素材研究' },
+  { id: 'newChapter', group: '工作区', keys: 'Ctrl+N', label: '新建章节' },
+  { id: 'export', group: '工作区', keys: 'Ctrl+E', label: '导出成书' },
   { id: 'prevChapter', group: '工作区', keys: 'Alt+↑', label: '上一章' },
-  { id: 'nextChapter', group: '工作区', keys: 'Alt+↓', label: '下一章' }
+  { id: 'nextChapter', group: '工作区', keys: 'Alt+↓', label: '下一章' },
+  { id: 'renameChapter', group: '工作区', keys: 'F2', label: '目录树中重命名选中章节' },
+  { id: 'deleteChapter', group: '工作区', keys: 'Delete', label: '目录树中删除选中章节' },
+  { id: 'save', group: '编辑器', keys: 'Ctrl+S', label: '立即保存当前编辑' },
+  { id: 'generate', group: '编辑器', keys: 'Ctrl+Enter', label: '生成本章正文' }
 ]
 
 interface ParsedKeys {

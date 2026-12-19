@@ -1,21 +1,20 @@
 import { useEffect, type ReactNode } from 'react'
 import { useAppStore } from '../stores/appStore'
-import CharacterPanel from './CharacterPanel'
 import { BUTTON_GHOST } from './ui'
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+    <section className="rounded-card border border-ink-border bg-ink-surface p-4 shadow-card">
       <header className="mb-2 flex items-baseline gap-2">
-        <h3 className="text-sm font-medium text-stone-800">{title}</h3>
-        {hint && <span className="text-xs text-stone-400">{hint}</span>}
+        <h3 className="text-sm font-semibold text-ink-text">{title}</h3>
+        {hint && <span className="text-xs text-ink-subtle">{hint}</span>}
       </header>
       {children}
     </section>
   )
 }
 
-/** 记忆面板：七个真相文件（计划书 §7.2） */
+/** 记忆面板：七个真相文件（计划书 §7.2）；人物卡独立在「资料 · 人物卡」 */
 export default function MemoryPanel() {
   const truth = useAppStore((s) => s.truth)
   const loading = useAppStore((s) => s.loading)
@@ -27,17 +26,15 @@ export default function MemoryPanel() {
   }, [loadTruthFiles])
 
   if (!truth) {
-    return <div className="text-sm text-stone-400">正在读取记忆…</div>
+    return <div className="text-sm text-ink-subtle">正在读取记忆…</div>
   }
 
   const progress = truth.chapterSummaries.length
 
   return (
     <div className="flex min-h-0 flex-col gap-4">
-      <CharacterPanel projectId={truth.projectId} />
-
-      <div className="flex items-center gap-3">
-        <span className="text-xs text-stone-400">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-xs text-ink-muted">
           已沉淀 {progress} 章记忆 · 角色 {truth.characterMatrix.length} · 待处理线 {truth.pendingHooks.length}
         </span>
         <button type="button" disabled={loading} onClick={() => void rebuildMemory()} className={BUTTON_GHOST}>

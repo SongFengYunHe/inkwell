@@ -36,7 +36,7 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="导出成书" size="md" onClose={onClose}>
-      <p className="text-xs text-stone-400">
+      <p className="text-xs leading-5 text-ink-muted">
         当前有 {writtenChapters} 章正文可导出；未写的章节会跳过。导出文件默认落在「文档 / Inkwell 导出 / 书名」。
       </p>
 
@@ -44,19 +44,21 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
         {FORMATS.map((format) => (
           <label
             key={format.key}
-            className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 transition ${
-              selected.includes(format.key) ? 'border-amber-400 bg-amber-50/50' : 'border-stone-200'
+            className={`transition-ink flex cursor-pointer items-start gap-2 rounded-card border p-3 ${
+              selected.includes(format.key)
+                ? 'border-ink-primary bg-ink-primary-soft'
+                : 'border-ink-border bg-ink-surface hover:border-ink-border-strong'
             }`}
           >
             <input
               type="checkbox"
               checked={selected.includes(format.key)}
               onChange={() => toggle(format.key)}
-              className="mt-0.5 h-4 w-4"
+              className="mt-0.5 h-4 w-4 accent-ink-primary"
             />
             <span className="min-w-0">
-              <span className="block text-sm text-stone-800">{format.label}</span>
-              <span className="block text-xs text-stone-400">{format.hint}</span>
+              <span className="block text-sm font-medium text-ink-text">{format.label}</span>
+              <span className="block text-xs text-ink-muted">{format.hint}</span>
             </span>
           </label>
         ))}
@@ -71,11 +73,11 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
         >
           {loading ? '导出中…' : `导出选中格式（${selected.length}）`}
         </button>
-        {writtenChapters === 0 && <span className="text-xs text-amber-700">还没有正文可导出</span>}
+        {writtenChapters === 0 && <span className="text-xs text-ink-warning">还没有正文可导出</span>}
       </div>
 
       {exportResult && (
-        <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+        <div className="mt-4 rounded-card border border-ink-success-border bg-ink-success-soft p-3 text-xs text-ink-success">
           <div className="flex items-center gap-2">
             <span className="font-medium">导出完成</span>
             <span>共 {exportResult.files.length} 个文件</span>

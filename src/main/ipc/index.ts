@@ -256,6 +256,14 @@ export function registerIpcHandlers(): void {
     latestRun(projectIdSchema.parse(projectId))
   )
 
+  /** M17：放弃断点 —— 标记为 discarded 后不再出现在底部「继续 / 放弃」提示里 */
+  ipcMain.handle(IpcChannel.pipelineDiscard, (_event, projectId: unknown) => {
+    const run = latestRun(projectIdSchema.parse(projectId))
+    if (!run) return null
+    if (run.status === 'running') throw new Error('连写任务正在进行中')
+    return updateRun(run.id, { status: 'discarded', error: '' })
+  })
+
   /** 把一个 run 交给连写驱动；控制器按 requestId 索引，供暂停 / Steer / 验收指令寻址 */
   const launchPipeline = (sender: WebContents, requestId: string, run: PipelineRun): void => {
     const send = (payload: PipelineEvent): void => emit<PipelineEvent>(sender, IpcChannel.pipelineEvent, payload)

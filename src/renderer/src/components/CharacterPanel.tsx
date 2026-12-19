@@ -72,10 +72,10 @@ export default function CharacterPanel({ projectId }: { projectId: number }) {
   }
 
   return (
-    <section className='rounded-xl border border-stone-200 bg-white p-4 shadow-sm'>
-      <header className='mb-2 flex items-center gap-2'>
-        <h3 className='text-sm font-medium text-stone-800'>角色卡（可手工修正）</h3>
-        <span className='text-xs text-stone-400'>共 {characters.length} 个</span>
+    <section className='rounded-card border border-ink-border bg-ink-surface p-5 shadow-card'>
+      <header className='mb-3 flex items-center gap-2'>
+        <h3 className='text-sm font-semibold text-ink-text'>角色卡（可手工修正）</h3>
+        <span className='text-xs text-ink-subtle'>共 {characters.length} 个</span>
         <button type='button' onClick={startNew} disabled={busy} className={BUTTON_GHOST + ' ml-auto px-2 py-1 text-xs'}>
           ＋ 新建角色
         </button>

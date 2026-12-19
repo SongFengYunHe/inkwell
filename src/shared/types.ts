@@ -491,6 +491,8 @@ export type PipelineStatus =
   | 'failed'
   | 'aborted'
   | 'interrupted'
+  /** M17：用户明确放弃的断点，不再在底部提示「继续 / 放弃」 */
+  | 'discarded'
 
 /** 连写任务 */
 export interface PipelineRun {
@@ -1368,6 +1370,8 @@ export interface InkwellApi {
     reject(requestId: string): Promise<void>
     /** 取项目最近一次连写任务 */
     latest(projectId: number): Promise<PipelineRun | null>
+    /** M17：放弃断点（把最近一次未完成的连写标记为 discarded，不再提示继续） */
+    discard(projectId: number): Promise<PipelineRun | null>
     onEvent(listener: (event: PipelineEvent) => void): () => void
   }
   /** 单书库启动 */

@@ -1,253 +1,186 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import BriefPanel from '../components/BriefPanel'
-import ChapterNav from '../components/ChapterNav'
-import DraftPanel from '../components/DraftPanel'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import CharacterPanel from '../components/CharacterPanel'
 import ExportDialog from '../components/ExportDialog'
 import MemoryPanel from '../components/MemoryPanel'
 import OutlinePanel from '../components/OutlinePanel'
-import PipelineBar from '../components/PipelineBar'
 import ThemeToggle from '../components/ThemeToggle'
+import VolumePanel from '../components/VolumePanel'
 import WizardBanner from '../components/WizardBanner'
-import { registerCommands, runCommand } from '../commands'
-import { readHabits, readPins, sortWithPins, togglePin } from '../habits'
-import {
-  applyPreset,
-  DEFAULT_LAYOUT,
-  DOCK_LABEL,
-  inferStage,
-  normalizeLayout,
-  parseLayout,
-  PRESETS,
-  serializeLayout,
-  TAB_LABEL,
-  type DockPanelId,
-  type PresetKey,
-  type WorkspaceLayout,
-  type WorkspaceTabKey
-} from '../layout'
+import Binder from '../components/workspace/Binder'
+import BriefEditor from '../components/workspace/BriefEditor'
+import DraftEditor from '../components/workspace/DraftEditor'
+import PipelineDialog from '../components/workspace/PipelineDialog'
+import { PipelineFooter, PipelineResumeBar } from '../components/workspace/PipelineFooter'
+import { IconBack, IconExport, IconModel, IconPlay, IconSettings } from '../components/workspace/icons'
+import type { ChapterTab, DocKey, FooterSlots } from '../components/workspace/types'
+import { Button, cn, Splitter } from '../components/ui'
 import { isTypingContext, matchesShortcut } from '../shortcuts'
 import { useAppStore } from '../stores/appStore'
-import { Badge, Button, cn, IconButton, Splitter, Tabs, toast } from '../components/ui'
 
-const DOCK_IDS: DockPanelId[] = ['memory']
+const BINDER_WIDTH_DEFAULT = 260
+const BINDER_WIDTH_MIN = 160
+const BINDER_WIDTH_MAX = 360
 
-/** 头部下拉菜单：点击外部 / Esc 关闭（统一交互，不再各页自画） */
-function HeaderMenu({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (event: MouseEvent): void => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  return (
-    <div ref={ref} className="relative">
-      <Button size="sm" variant="secondary" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        {label} <span aria-hidden="true">▾</span>
-      </Button>
-      {open && (
-        <div className="animate-fade-in absolute right-0 top-full z-30 mt-1 w-64 rounded-panel border border-ink-border bg-ink-surface p-1 shadow-overlay">
-          {children(() => setOpen(false))}
-        </div>
-      )}
-    </div>
-  )
+const DOC_HEADER: Record<DocKey, { title: string; desc: string }> = {
+  outline: { title: '设定与大纲', desc: '故事前提、世界观、主角、金手指、文风与总大纲；可由 AI 一句话生成' },
+  volumes: { title: '分卷管理', desc: '为每一卷填写卷名与卷梗概，导出成书会使用卷名' },
+  characters: { title: '人物卡', desc: '角色基础设定与当前状态，可手工修正，改完即进入写作上下文' },
+  truth: { title: '真相文件', desc: '由正文沉淀而来的世界状态、伏笔、角色矩阵与章节摘要链' }
 }
 
-function MenuItem({
-  active = false,
-  onClick,
-  children
-}: {
-  active?: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'transition-ink flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs',
-        active ? 'bg-amber-50 text-amber-800' : 'text-ink-muted hover:bg-ink-surface-2'
-      )}
-    >
-      {children}
-    </button>
-  )
+interface WsPrefs {
+  binderWidth: number
+  binderCollapsed: boolean
+  chapterTab: ChapterTab
 }
+
+function clamp(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min
+  return Math.min(max, Math.max(min, Math.round(value)))
+}
+
+function parseWsPrefs(raw: string | undefined): Partial<WsPrefs> {
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw) as Partial<WsPrefs>
+    if (!parsed || typeof parsed !== 'object') return {}
+    return {
+      binderWidth:
+        typeof parsed.binderWidth === 'number' ? clamp(parsed.binderWidth, BINDER_WIDTH_MIN, BINDER_WIDTH_MAX) : undefined,
+      binderCollapsed: typeof parsed.binderCollapsed === 'boolean' ? parsed.binderCollapsed : undefined,
+      chapterTab: parsed.chapterTab === 'brief' || parsed.chapterTab === 'draft' ? parsed.chapterTab : undefined
+    }
+  } catch {
+    return {}
+  }
+}
+
+const RESUME_STATUSES = new Set(['paused', 'interrupted', 'failed'])
 
 /**
- * 工作区（M13-B Dock 化）。
+ * M17 工作区骨架（传统写作软件式）：
  *
- * 布局 = 「章节栏（可折叠加宽可换边）+ 主区面板 Tabs（可拖拽重排）+ 右侧辅助 Dock」，
- * 按项目记忆在 ui_pref；三套预设一键切换；可选「跟随写作阶段」自动前置相关面板。
- * 注意：正文面板始终挂载（只切显隐），否则切 Tab / 进专注模式会丢未保存的稿子。
+ *   极简单行顶栏（← 书架 / 书名双击改名 / 连写 · 导出 · 模型 · 设置 · 主题）
+ *   ├─ 左侧 Binder（书稿：卷 → 章；资料：设定与大纲 / 分卷管理 / 人物卡 / 真相文件）
+ *   └─ 中间编辑区（选章：顶部「细纲 | 正文」两段式 Tab；选资料：整页面板）
+ *        └─ 底部操作条（由编辑器 portal 注入按钮与状态；连写时变为状态条 / 断点续跑条）
+ *
+ * 不再有右栏、布局预设、跟随阶段、命令面板、习惯排序与专注模式开关。
  */
 export default function Workspace() {
   const projects = useAppStore((s) => s.projects)
   const activeProjectId = useAppStore((s) => s.activeProjectId)
   const briefs = useAppStore((s) => s.briefs)
   const drafts = useAppStore((s) => s.drafts)
-  const focusMode = useAppStore((s) => s.focusMode)
-  const toggleFocusMode = useAppStore((s) => s.toggleFocusMode)
-  const backToBookshelf = useAppStore((s) => s.backToBookshelf)
-  const setView = useAppStore((s) => s.setView)
+  const providers = useAppStore((s) => s.providers)
+  const loadProviders = useAppStore((s) => s.loadProviders)
   const currentChapterNo = useAppStore((s) => s.currentChapterNo)
   const setCurrentChapter = useAppStore((s) => s.setCurrentChapter)
+  const backToBookshelf = useAppStore((s) => s.backToBookshelf)
+  const setView = useAppStore((s) => s.setView)
+  const updateProject = useAppStore((s) => s.updateProject)
   const prefs = useAppStore((s) => s.prefs)
   const prefsLoaded = useAppStore((s) => s.prefsLoaded)
   const setPref = useAppStore((s) => s.setPref)
-  const recordCommandUse = useAppStore((s) => s.recordCommandUse)
-
-  const [exportOpen, setExportOpen] = useState(false)
+  const pipeline = useAppStore((s) => s.pipeline)
+  const lastRun = useAppStore((s) => s.lastRun)
 
   const project = projects.find((item) => item.id === activeProjectId) ?? null
   const projectId = project?.id ?? null
-  const layoutKey = `layout:${projectId ?? 'default'}`
+  const prefKey = `ws:${projectId ?? 'default'}`
 
-  /* ----------------------------- 布局记忆 ----------------------------- */
+  useEffect(() => {
+    void loadProviders()
+  }, [loadProviders])
 
-  const [layout, setLayout] = useState<WorkspaceLayout>(DEFAULT_LAYOUT)
+  /* ----------------------------- 状态 ----------------------------- */
+
+  const [docKey, setDocKey] = useState<DocKey | null>(null)
+  const [chapterTab, setChapterTab] = useState<ChapterTab>('brief')
+  const [binderWidth, setBinderWidth] = useState(BINDER_WIDTH_DEFAULT)
+  const [binderCollapsed, setBinderCollapsed] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [pipelineDialog, setPipelineDialog] = useState<{ fromCh: number } | null>(null)
+  const [newChapterSignal, setNewChapterSignal] = useState(0)
+  const [footerLeft, setFooterLeft] = useState<HTMLDivElement | null>(null)
+  const [footerRight, setFooterRight] = useState<HTMLDivElement | null>(null)
+  const slots = useMemo<FooterSlots>(() => ({ left: footerLeft, right: footerRight }), [footerLeft, footerRight])
+
+  const [editingName, setEditingName] = useState(false)
+  const [nameDraft, setNameDraft] = useState('')
+
+  /* ----------------------------- 布局记忆（ui_pref: ws:<projectId>） ----------------------------- */
+
   const hydratedFor = useRef<number | null>(null)
   const skipPersist = useRef(false)
 
-  // prefs 可能晚于首次渲染到达，因此等它读过一次后再恢复布局（只恢复一次）
   useEffect(() => {
     if (projectId === null || !prefsLoaded || hydratedFor.current === projectId) return
     skipPersist.current = true
-    setLayout(parseLayout(prefs[layoutKey]) ?? DEFAULT_LAYOUT)
+    const parsed = parseWsPrefs(prefs[prefKey])
+    setBinderWidth(parsed.binderWidth ?? BINDER_WIDTH_DEFAULT)
+    setBinderCollapsed(parsed.binderCollapsed ?? false)
+    const hasDraft = drafts.some((item) => item.chapterNo === currentChapterNo && item.wordCount > 0)
+    setChapterTab(parsed.chapterTab ?? (hasDraft ? 'draft' : 'brief'))
     hydratedFor.current = projectId
-  }, [prefs, prefsLoaded, layoutKey, projectId])
+  }, [projectId, prefsLoaded, prefs, prefKey, drafts, currentChapterNo])
 
-  // 防抖落库：拖拽调宽时不要每像素一次 IPC
   useEffect(() => {
-    if (projectId === null || hydratedFor.current !== projectId) return
+    if (projectId === null || !prefsLoaded || hydratedFor.current !== projectId) return
     if (skipPersist.current) {
       skipPersist.current = false
       return
     }
-    const timer = window.setTimeout(() => setPref(layoutKey, serializeLayout(layout)), 350)
+    const timer = window.setTimeout(() => {
+      setPref(prefKey, JSON.stringify({ binderWidth, binderCollapsed, chapterTab }))
+    }, 350)
     return () => window.clearTimeout(timer)
-  }, [layout, layoutKey, projectId, setPref])
+  }, [binderWidth, binderCollapsed, chapterTab, projectId, prefKey, prefsLoaded, setPref])
 
-  const update = useCallback((patch: Partial<WorkspaceLayout>) => {
-    setLayout((prev) => normalizeLayout({ ...prev, ...patch }))
-  }, [])
-
-  const applyPresetLayout = useCallback((key: Exclude<PresetKey, 'custom'>) => {
-    setLayout((prev) => applyPreset(prev, key))
-  }, [])
-
-  /* ----------------------------- 阶段自适应 ----------------------------- */
-
-  const stage = useMemo(
-    () => (project ? inferStage({ project, briefs, drafts }) : null),
-    [project, briefs, drafts]
-  )
-  const lastStage = useRef<string | null>(null)
-
-  const applyStage = useCallback(() => {
-    if (!stage) return
-    setLayout((prev) =>
-      normalizeLayout({
-        ...prev,
-        activeTab: stage.suggestTab,
-        ...(stage.suggestRight && stage.suggestRight.length > 0
-          ? { right: stage.suggestRight, rightCollapsed: false, activeRight: stage.suggestRight[0] ?? null }
-          : {})
-      })
-    )
-  }, [stage])
-
-  // 只在「阶段发生跃迁」时自动前置；首次加载不抢占用户记住的布局
-  useEffect(() => {
-    if (!stage) return
-    if (lastStage.current === null || lastStage.current === stage.stage) {
-      lastStage.current = stage.stage
-      return
-    }
-    lastStage.current = stage.stage
-    if (layout.followStage) applyStage()
-  }, [stage, layout.followStage, applyStage])
-
-  /* ----------------------------- 命令注册 ----------------------------- */
-
-  const invoke = useCallback(
-    async (id: string): Promise<void> => {
-      recordCommandUse(id)
-      const ok = await runCommand(id)
-      if (!ok) toast.warning('该动作在当前上下文不可用')
-    },
-    [recordCommandUse]
-  )
-
-  useEffect(
-    () =>
-      registerCommands({
-        'tab:brief': () => update({ activeTab: 'brief' }),
-        'tab:outline': () => update({ activeTab: 'outline' }),
-        'tab:draft': () => update({ activeTab: 'draft' }),
-        'tab:memory': () =>
-          setLayout((prev) =>
-            prev.right.includes('memory')
-              ? normalizeLayout({ ...prev, rightCollapsed: false, activeRight: 'memory' })
-              : normalizeLayout({ ...prev, activeTab: 'memory' })
-          ),
-        'preset:focus': () => applyPresetLayout('focus'),
-        'preset:compare': () => applyPresetLayout('compare'),
-        'preset:research': () => applyPresetLayout('research'),
-        'layout:reset': () => {
-          setLayout(DEFAULT_LAYOUT)
-          setPref(layoutKey, serializeLayout(DEFAULT_LAYOUT))
-        },
-        focusMode: () => toggleFocusMode(),
-        export: () => setExportOpen(true)
-      }),
-    [update, applyPresetLayout, toggleFocusMode, layoutKey, setPref]
-  )
-
-  /* ----------------------------- 工作区快捷键 ----------------------------- */
+  /* ----------------------------- 章节操作 ----------------------------- */
 
   const chapterNos = useMemo(() => {
-    const numbers = new Set<number>()
-    briefs.forEach((item) => numbers.add(item.chapterNo))
-    drafts.forEach((item) => numbers.add(item.chapterNo))
-    return [...numbers].sort((a, b) => a - b)
+    const set = new Set<number>()
+    briefs.forEach((item) => set.add(item.chapterNo))
+    drafts.forEach((item) => set.add(item.chapterNo))
+    return [...set].sort((a, b) => a - b)
   }, [briefs, drafts])
+
+  const handleSelectChapter = useCallback(
+    (chapterNo: number) => {
+      setDocKey(null)
+      setCurrentChapter(chapterNo)
+    },
+    [setCurrentChapter]
+  )
+
+  const handleNewChapter = useCallback(() => {
+    const next = Math.max(chapterNos[chapterNos.length - 1] ?? 0, currentChapterNo) + 1
+    setDocKey(null)
+    setCurrentChapter(next)
+    setChapterTab('brief')
+    setNewChapterSignal((value) => value + 1)
+  }, [chapterNos, currentChapterNo, setCurrentChapter])
+
+  const openPipelineDialog = useCallback((fromCh: number) => {
+    setPipelineDialog({ fromCh })
+  }, [])
+
+  /* ----------------------------- 快捷键（工作区级） ----------------------------- */
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (isTypingContext(event.target)) return
-      const bindings: Array<[string, string]> = [
-        ['Ctrl+Shift+1', 'tab:brief'],
-        ['Ctrl+Shift+2', 'tab:outline'],
-        ['Ctrl+Shift+3', 'tab:draft'],
-        ['Ctrl+Shift+4', 'tab:memory'],
-        ['Alt+1', 'preset:focus'],
-        ['Alt+2', 'preset:compare'],
-        ['Alt+3', 'preset:research'],
-        ['Alt+F', 'focusMode']
-      ]
-      for (const [keys, id] of bindings) {
-        if (matchesShortcut(event, keys)) {
-          event.preventDefault()
-          void invoke(id)
-          return
-        }
+      if (matchesShortcut(event, 'Ctrl+N')) {
+        event.preventDefault()
+        handleNewChapter()
+        return
       }
+      if (matchesShortcut(event, 'Ctrl+E')) {
+        event.preventDefault()
+        setExportOpen(true)
+        return
+      }
+      if (isTypingContext(event.target)) return
       if (matchesShortcut(event, 'Alt+↑') || matchesShortcut(event, 'Alt+↓')) {
         const dir = matchesShortcut(event, 'Alt+↑') ? -1 : 1
         const target =
@@ -256,342 +189,263 @@ export default function Workspace() {
             : chapterNos.find((no) => no > currentChapterNo)
         if (target !== undefined) {
           event.preventDefault()
+          setDocKey(null)
           setCurrentChapter(target)
         }
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [invoke, chapterNos, currentChapterNo, setCurrentChapter])
+  }, [chapterNos, currentChapterNo, handleNewChapter, setCurrentChapter])
 
-  /* ----------------------------- 工具栏（习惯排序 + pin 上浮） ----------------------------- */
+  /* ----------------------------- 名称编辑 ----------------------------- */
 
-  const toolbarActions = useMemo(
-    () => [
-      { id: 'export', label: '导出', onClick: () => setExportOpen(true) },
-      { id: 'settings', label: '设置', onClick: () => setView('settings') }
-    ],
-    [setView]
-  )
-  const profile = useMemo(() => readHabits(prefs), [prefs])
-  const pins = useMemo(() => readPins(prefs, 'toolbar'), [prefs])
-  const toolbar = useMemo(() => sortWithPins(toolbarActions, profile, pins), [toolbarActions, profile, pins])
+  const startEditName = (): void => {
+    if (!project) return
+    setNameDraft(project.name)
+    setEditingName(true)
+  }
 
-  const toggleToolbarPin = useCallback(
-    (id: string) => {
-      setPref('pin:toolbar', JSON.stringify(togglePin(pins, id)))
-    },
-    [pins, setPref]
-  )
+  const commitName = async (): Promise<void> => {
+    if (!project || !editingName) return
+    setEditingName(false)
+    const next = nameDraft.trim()
+    if (!next || next === project.name) return
+    await updateProject({ id: project.id, name: next })
+  }
 
   if (!project) {
     return <div className="flex flex-1 items-center justify-center text-sm text-ink-muted">加载项目…</div>
   }
 
+  const hasProvider = providers.some((item) => item.enabled)
   const writtenChapters = new Set(drafts.filter((item) => item.wordCount > 0).map((item) => item.chapterNo)).size
-  const dockExpanded = layout.right.length > 0 && !layout.rightCollapsed
-
-  /* ----------------------------- 区块 ----------------------------- */
-
-  const navNode =
-    layout.navCollapsed ? (
-      <div
-        className={cn(
-          'flex w-8 shrink-0 flex-col items-center gap-1 bg-stone-50/60 py-2',
-          layout.navSide === 'left' ? 'border-r' : 'border-l',
-          'border-stone-200'
-        )}
-      >
-        <IconButton label="展开章节栏" onClick={() => update({ navCollapsed: false })} className="text-xs">
-          {layout.navSide === 'left' ? '⟩' : '⟨'}
-        </IconButton>
-      </div>
-    ) : (
-      <>
-        <ChapterNav
-          side={layout.navSide}
-          style={{ width: layout.navWidth }}
-          className="shrink-0"
-          onCollapse={() => update({ navCollapsed: true })}
-        />
-        <Splitter
-          side={layout.navSide === 'left' ? 'right' : 'left'}
-          label="调整章节栏宽度"
-          onDrag={(delta) => update({ navWidth: layout.navWidth + (layout.navSide === 'left' ? delta : -delta) })}
-        />
-      </>
-    )
-
-  const dockNode = !focusMode && (
-    <div className="flex min-h-0 shrink-0">
-      {dockExpanded && (
-        <>
-          <Splitter
-            side="right"
-            label="调整辅助面板宽度"
-            onDrag={(delta) => update({ rightWidth: layout.rightWidth - delta })}
-          />
-          <section
-            style={{ width: layout.rightWidth }}
-            className="flex min-h-0 shrink-0 flex-col border-l border-stone-200 bg-white"
-          >
-            <div className="flex items-center gap-1 border-b border-stone-200 px-2 py-1.5">
-              {layout.right.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => update({ activeRight: id })}
-                  className={cn(
-                    'transition-ink rounded-lg px-2.5 py-1 text-xs',
-                    layout.activeRight === id ? 'bg-ink-surface-2 font-medium text-ink-text' : 'text-ink-muted hover:bg-ink-surface-2'
-                  )}
-                >
-                  {DOCK_LABEL[id]}
-                </button>
-              ))}
-              <div className="ml-auto flex items-center gap-1">
-                {layout.activeRight === 'memory' && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    title="把记忆面板移回主区 Tab"
-                    onClick={() =>
-                      update({
-                        right: layout.right.filter((id) => id !== 'memory'),
-                        tabs: [...layout.tabs, 'memory'],
-                        activeTab: 'memory'
-                      })
-                    }
-                  >
-                    移回主区
-                  </Button>
-                )}
-                <IconButton label="收起辅助面板" onClick={() => update({ rightCollapsed: true })}>
-                  ⟩
-                </IconButton>
-              </div>
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              {layout.activeRight === 'memory' && <MemoryPanel />}
-            </div>
-          </section>
-        </>
-      )}
-      <div
-        className={cn(
-          'flex w-9 shrink-0 flex-col items-center gap-1 bg-stone-50/60 py-2',
-          dockExpanded ? 'border-l border-stone-200' : ''
-        )}
-      >
-        {DOCK_IDS.map((id) => {
-          const active = layout.right.includes(id) && dockExpanded && layout.activeRight === id
-          return (
-            <button
-              key={id}
-              type="button"
-              title={active ? `收起「${DOCK_LABEL[id]}」` : `展开「${DOCK_LABEL[id]}」`}
-              onClick={() => {
-                if (active) update({ rightCollapsed: true })
-                else
-                  setLayout((prev) =>
-                    normalizeLayout({
-                      ...prev,
-                      right: prev.right.includes(id) ? prev.right : [...prev.right, id],
-                      rightCollapsed: false,
-                      activeRight: id
-                    })
-                  )
-              }}
-              className={cn(
-                'transition-ink flex h-16 w-6 items-center justify-center rounded-lg text-xs leading-tight',
-                active ? 'bg-ink-surface-2 font-medium text-ink-text' : 'text-ink-muted hover:bg-ink-surface-2'
-              )}
-              style={{ writingMode: 'vertical-rl' }}
-            >
-              {DOCK_LABEL[id]}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-
-  const tabItems = layout.tabs.map((key) => ({ key, label: TAB_LABEL[key] }))
+  const currentBrief = briefs.find((item) => item.chapterNo === currentChapterNo) ?? null
+  const chapterTitle = currentBrief?.title || '（未命名）'
+  const docActive = docKey !== null
+  const draftActive = !docActive && chapterTab === 'draft'
+  const briefActive = !docActive && chapterTab === 'brief'
+  const resumable = pipeline === null && lastRun !== null && RESUME_STATUSES.has(lastRun.status) ? lastRun : null
+  const hideSlots = pipeline !== null || resumable !== null
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {!focusMode && (
-        <header className="flex items-center gap-3 border-b border-stone-200 bg-white px-5 py-3">
-          <Button size="sm" variant="secondary" onClick={backToBookshelf}>
-            ← 书架
+    <div className="flex h-full min-h-0 flex-col bg-ink-bg text-ink-text">
+      {/* 极简单行顶栏 */}
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-ink-border bg-ink-surface px-3">
+        <Button size="sm" variant="ghost" className="-ml-1" onClick={backToBookshelf}>
+          <IconBack className="h-4 w-4" />
+          书架
+        </Button>
+
+        {editingName ? (
+          <input
+            autoFocus
+            value={nameDraft}
+            onChange={(event) => setNameDraft(event.target.value)}
+            onFocus={(event) => event.currentTarget.select()}
+            onBlur={() => void commitName()}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void commitName()
+              } else if (event.key === 'Escape') {
+                event.preventDefault()
+                setNameDraft(project.name)
+                setEditingName(false)
+              }
+            }}
+            className="h-8 w-56 rounded-control border border-ink-primary bg-ink-surface px-2.5 text-sm font-semibold text-ink-text ring-2 ring-ink-primary/15 outline-none"
+          />
+        ) : (
+          <button
+            type="button"
+            onDoubleClick={startEditName}
+            title="双击改名"
+            className="max-w-[280px] truncate rounded-control px-1.5 py-1 text-sm font-semibold text-ink-text hover:bg-ink-surface-2"
+          >
+            {project.name}
+          </button>
+        )}
+
+        <span className="hidden truncate text-xs tabular-nums text-ink-subtle md:inline">
+          已写 {writtenChapters} / {project.totalChapters} 章
+        </span>
+
+        <div className="ml-auto flex items-center gap-1.5">
+          <Button size="sm" variant="secondary" onClick={() => openPipelineDialog(currentChapterNo)}>
+            <IconPlay className="h-3.5 w-3.5" />
+            连写
           </Button>
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-medium">{project.name}</h1>
-            <p className="truncate text-xs text-ink-subtle">
-              {project.genre || '未设题材'} · 计划 {project.totalChapters} 章 · 已填细纲 {briefs.length} 章 · 已生成{' '}
-              {writtenChapters} 章
-            </p>
-          </div>
+          <Button size="sm" variant="secondary" onClick={() => setExportOpen(true)}>
+            <IconExport className="h-3.5 w-3.5" />
+            导出
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => setView('settings')}>
+            <IconModel className="h-3.5 w-3.5" />
+            模型
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setView('settings')}>
+            <IconSettings className="h-3.5 w-3.5" />
+            设置
+          </Button>
+          <ThemeToggle />
+        </div>
+      </header>
 
-          {stage && (
-            <button
-              type="button"
-              title={`${stage.hint}（点击按此阶段调整布局）`}
-              onClick={applyStage}
-              className="transition-ink ml-2 hidden items-center gap-1.5 rounded-lg px-2 py-1 hover:bg-ink-surface-2 lg:flex"
-            >
-              <Badge tone="primary">{stage.label}</Badge>
-              <span className="text-xs text-ink-subtle">建议：{TAB_LABEL[stage.suggestTab]}</span>
-            </button>
-          )}
-
-          <div className="ml-auto flex items-center gap-2" onContextMenu={(event) => event.preventDefault()}>
-            <span className="hidden text-[11px] text-ink-subtle xl:inline">右键工具栏可固定</span>
-            {toolbar.map((item) => (
-              <Button
-                key={item.id}
-                size="sm"
-                variant="secondary"
-                title={pins.includes(item.id) ? '已固定；右键取消固定' : '右键固定到最前'}
-                onClick={() => {
-                  item.onClick()
-                  recordCommandUse(item.id)
-                }}
-                onContextMenu={(event) => {
-                  event.preventDefault()
-                  toggleToolbarPin(item.id)
-                }}
-                className={pins.includes(item.id) ? 'border-amber-300 text-amber-700' : undefined}
-              >
-                {pins.includes(item.id) && <span aria-hidden="true">★</span>}
-                {item.label}
-              </Button>
-            ))}
-
-            <HeaderMenu label="布局">
-              {(close) => (
-                <>
-                  {(Object.keys(PRESETS) as Array<Exclude<PresetKey, 'custom'>>).map((key) => (
-                    <MenuItem
-                      key={key}
-                      active={layout.preset === key}
-                      onClick={() => {
-                        applyPresetLayout(key)
-                        close()
-                      }}
-                    >
-                      <span className="font-medium">{PRESETS[key].label}</span>
-                      <span className="ml-auto text-[10px] text-ink-subtle">{PRESETS[key].hint}</span>
-                    </MenuItem>
-                  ))}
-                  <div className="my-1 border-t border-ink-border" />
-                  <MenuItem
-                    active={layout.followStage}
-                    onClick={() => update({ followStage: !layout.followStage })}
-                  >
-                    <span>{layout.followStage ? '☑' : '☐'} 跟随写作阶段自动前置</span>
-                  </MenuItem>
-                  <MenuItem onClick={() => update({ navSide: layout.navSide === 'left' ? 'right' : 'left' })}>
-                    <span>
-                      章节栏移到{layout.navSide === 'left' ? '右侧' : '左侧'}
-                    </span>
-                  </MenuItem>
-                  <MenuItem
-                    active={layout.followStage === DEFAULT_LAYOUT.followStage && layout.preset === 'custom'}
-                    onClick={() => {
-                      setLayout(DEFAULT_LAYOUT)
-                      setPref(layoutKey, serializeLayout(DEFAULT_LAYOUT))
-                      close()
-                    }}
-                  >
-                    <span>恢复默认布局</span>
-                  </MenuItem>
-                </>
-              )}
-            </HeaderMenu>
-
-            <ThemeToggle />
-          </div>
-        </header>
+      {/* 未配置模型提示卡片（顶栏下方） */}
+      {!hasProvider && (
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-ink-primary-border bg-ink-primary-soft px-4 py-2 text-xs text-ink-text">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ink-primary" aria-hidden="true" />
+          <span className="min-w-0 truncate">尚未配置模型，配置后即可生成正文与细纲</span>
+          <button
+            type="button"
+            onClick={() => setView('settings')}
+            className="ml-auto shrink-0 font-medium text-ink-primary hover:underline"
+          >
+            去配置 →
+          </button>
+        </div>
       )}
 
-      {!focusMode && <WizardBanner />}
-      {!focusMode && <PipelineBar />}
+      <WizardBanner />
 
       <div className="flex min-h-0 flex-1">
-        {layout.navSide === 'left' && navNode}
+        <Binder
+          project={project}
+          docKey={docKey}
+          collapsed={binderCollapsed}
+          width={binderWidth}
+          onSelectChapter={handleSelectChapter}
+          onSelectDoc={(key) => setDocKey(key)}
+          onNewChapter={handleNewChapter}
+          onPipelineFrom={openPipelineDialog}
+          onToggleCollapse={() => setBinderCollapsed((value) => !value)}
+        />
+        {!binderCollapsed && (
+          <Splitter
+            side="right"
+            label="调整目录宽度"
+            onDrag={(delta) => setBinderWidth((value) => clamp(value + delta, BINDER_WIDTH_MIN, BINDER_WIDTH_MAX))}
+          />
+        )}
 
-        <main className={cn('flex min-h-0 flex-1 flex-col bg-stone-100', focusMode ? 'px-6 py-5' : '')}>
-          {!focusMode && (
-            <Tabs
-              items={tabItems}
-              value={layout.activeTab}
-              onChange={(key: WorkspaceTabKey) => update({ activeTab: key })}
-              reorderable
-              onReorder={(from, to) => {
-                const next = [...layout.tabs]
-                const [moved] = next.splice(from, 1)
-                if (!moved) return
-                next.splice(to, 0, moved)
-                update({ tabs: next })
-              }}
-              ariaLabel="工作区面板"
-            />
-          )}
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-ink-bg">
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+            {/* 章节编辑区：始终挂载（只切显隐），切换 Tab / 查看资料都不丢未保存内容 */}
+            <div className={cn('min-h-0 flex-1 flex-col', docActive ? 'hidden' : 'flex')}>
+              <div className="flex shrink-0 items-center justify-between gap-4 border-b border-ink-border bg-ink-surface px-6 py-3">
+                <div className="min-w-0 flex-1">
+                  <h1 className="truncate text-[15px] font-semibold text-ink-text">
+                    第 {currentChapterNo} 章 · {chapterTitle}
+                  </h1>
+                </div>
+                <div
+                  role="tablist"
+                  aria-label="章节面板"
+                  className="inline-flex shrink-0 rounded-[9px] border border-ink-border bg-ink-surface-2 p-[3px]"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={chapterTab === 'brief'}
+                    onClick={() => setChapterTab('brief')}
+                    className={cn(
+                      'transition-ink h-[26px] rounded-md px-3.5 text-[12.5px] font-medium focus-visible:ring-2 focus-visible:ring-ink-primary/40 focus-visible:outline-none',
+                      chapterTab === 'brief'
+                        ? 'bg-ink-surface text-ink-text shadow-card'
+                        : 'text-ink-muted hover:text-ink-text'
+                    )}
+                  >
+                    细纲
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={chapterTab === 'draft'}
+                    onClick={() => setChapterTab('draft')}
+                    className={cn(
+                      'transition-ink h-[26px] rounded-md px-3.5 text-[12.5px] font-medium focus-visible:ring-2 focus-visible:ring-ink-primary/40 focus-visible:outline-none',
+                      chapterTab === 'draft'
+                        ? 'bg-ink-surface text-ink-text shadow-card'
+                        : 'text-ink-muted hover:text-ink-text'
+                    )}
+                  >
+                    正文
+                  </button>
+                </div>
+              </div>
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            {/* 正文面板固定挂载、只切显隐：切 Tab / 进专注模式都不会丢未保存的编辑 */}
-            <div
-              className={
-                focusMode
-                  ? 'mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col'
-                  : layout.activeTab === 'draft'
-                    ? 'flex h-full min-h-0 flex-col p-5'
-                    : 'hidden'
-              }
-            >
-              <DraftPanel />
+              <div className="relative min-h-0 flex-1 overflow-hidden">
+                <DraftEditor active={draftActive} slots={slots} />
+                <BriefEditor active={briefActive} slots={slots} newChapterSignal={newChapterSignal} />
+              </div>
             </div>
 
-            {!focusMode && layout.activeTab !== 'draft' && (
-              <div className="h-full overflow-y-auto p-5">
-                {layout.activeTab === 'memory' ? (
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-center justify-end">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          update({
-                            tabs: layout.tabs.filter((key) => key !== 'memory'),
-                            right: layout.right.includes('memory') ? layout.right : [...layout.right, 'memory'],
-                            rightCollapsed: false,
-                            activeRight: 'memory'
-                          })
-                        }
-                      >
-                        停靠到右侧 ⇥
-                      </Button>
+            {/* 资料面板（整页） */}
+            {docKey !== null && (
+              <>
+                <div className="flex shrink-0 items-start justify-between gap-4 border-b border-ink-border bg-ink-surface px-6 py-3">
+                  <div className="min-w-0">
+                    <h1 className="text-[15px] font-semibold text-ink-text">{DOC_HEADER[docKey].title}</h1>
+                    <p className="mt-0.5 text-xs text-ink-subtle">{DOC_HEADER[docKey].desc}</p>
+                  </div>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  {docKey === 'outline' && (
+                    <div className="mx-auto w-full max-w-[920px] px-8 py-6">
+                      <OutlinePanel />
                     </div>
-                    <MemoryPanel />
-                  </div>
-                ) : layout.activeTab === 'outline' ? (
-                  <OutlinePanel />
-                ) : (
-                  <div className="rounded-panel border border-stone-200 bg-white p-5 shadow-card">
-                    <BriefPanel />
-                  </div>
-                )}
-              </div>
+                  )}
+                  {docKey === 'volumes' && (
+                    <div className="mx-auto w-full max-w-[840px] px-8 py-6">
+                      <div className="rounded-card border border-ink-border bg-ink-surface p-5 shadow-card">
+                        <VolumePanel projectId={project.id} />
+                      </div>
+                    </div>
+                  )}
+                  {docKey === 'characters' && (
+                    <div className="mx-auto w-full max-w-[920px] px-8 py-6">
+                      <CharacterPanel projectId={project.id} />
+                    </div>
+                  )}
+                  {docKey === 'truth' && (
+                    <div className="mx-auto w-full max-w-[1040px] px-8 py-6">
+                      <MemoryPanel />
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
-        </main>
 
-        {dockNode}
-        {layout.navSide === 'right' && navNode}
+          {/* 底部操作条：贴窗口底边、位于编辑区列内 */}
+          <footer className="flex h-[52px] shrink-0 items-center border-t border-ink-border bg-ink-surface px-4">
+            <div
+              className={cn('min-w-0 flex-1 items-center justify-between gap-3', hideSlots ? 'hidden' : 'flex')}
+            >
+              <div ref={setFooterLeft} className="flex min-w-0 items-center gap-2" />
+              <div ref={setFooterRight} className="flex shrink-0 items-center gap-2 text-xs text-ink-muted">
+                {docKey !== null && (
+                  <span className="tabular-nums">
+                    计划 {project.totalChapters} 章 · 已写 {writtenChapters} 章
+                  </span>
+                )}
+              </div>
+            </div>
+            {pipeline !== null && <PipelineFooter />}
+            {pipeline === null && resumable !== null && <PipelineResumeBar />}
+          </footer>
+        </main>
       </div>
 
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
+      {pipelineDialog && (
+        <PipelineDialog
+          defaultFrom={pipelineDialog.fromCh}
+          totalChapters={project.totalChapters}
+          onClose={() => setPipelineDialog(null)}
+        />
+      )}
     </div>
   )
 }

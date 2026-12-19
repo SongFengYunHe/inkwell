@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Bookshelf from './pages/Bookshelf'
 import Settings from './pages/Settings'
 import Workspace from './pages/Workspace'
 import ShortcutHelp from './components/ShortcutHelp'
-import { ConfirmHost, toast, ToastHost } from './components/ui'
-import { registerCommands, runCommand } from './commands'
+import { ConfirmHost, ToastHost, toast } from './components/ui'
 import { isTypingContext, matchesShortcut } from './shortcuts'
 import { useAppStore } from './stores/appStore'
 
@@ -17,7 +16,6 @@ export default function App() {
   const clearNotice = useAppStore((s) => s.clearNotice)
   const theme = useAppStore((s) => s.theme)
   const toggleTheme = useAppStore((s) => s.toggleTheme)
-  const focusMode = useAppStore((s) => s.focusMode)
   const setView = useAppStore((s) => s.setView)
   const loadProjects = useAppStore((s) => s.loadProjects)
   const loadPrefs = useAppStore((s) => s.loadPrefs)
@@ -26,7 +24,7 @@ export default function App() {
   const handleWizardEvent = useAppStore((s) => s.handleWizardEvent)
   const handlePipelineEvent = useAppStore((s) => s.handlePipelineEvent)
 
-  /** M13-C：`?` 唤起快捷键速查 */
+  /** `?` / `Ctrl+/` 唤起快捷键速查 */
   const [helpOpen, setHelpOpen] = useState(false)
 
   useEffect(() => {
@@ -34,17 +32,12 @@ export default function App() {
     void loadPrefs()
   }, [loadProjects, loadPrefs])
 
-  // 深浅主题：切换 <html> 上的 dark 类（颜色由 global.css 统一重映射）
+  // 深浅主题：切换 <html> 上的 dark 类（颜色由 global.css 统一映射）
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
   }, [theme])
 
-  // M14-A 动效预算：专注模式下降级动画（系统级 prefers-reduced-motion 已在 global.css 兜底）
-  useEffect(() => {
-    document.documentElement.classList.toggle('motion-lite', focusMode)
-  }, [focusMode])
-
-  // 订阅主进程的流式生成事件（StrictMode 下会订阅-退订-再订阅，无副作用）
+  // 订阅主进程的流式生成 / 向导 / 连写事件（StrictMode 下会订阅-退订-再订阅，无副作用）
   useEffect(() => {
     return window.inkwell.generate.onEvent(handleGenerateEvent)
   }, [handleGenerateEvent])
@@ -68,7 +61,7 @@ export default function App() {
     }
   }, [])
 
-  /* ---------------------- M13-A：把 store 的提示统一桥接为 toast ---------------------- */
+  /* ---------------------- store 提示统一桥接为 toast ---------------------- */
 
   useEffect(() => {
     if (!error) return
@@ -82,41 +75,23 @@ export default function App() {
     clearNotice()
   }, [notice, clearNotice])
 
-  /* ---------------------- M13-C：全局命令注册与快捷键 ---------------------- */
-
-  const invoke = useCallback(
-    async (id: string): Promise<void> => {
-      const ok = await runCommand(id)
-      if (!ok) toast.warning('该动作在当前上下文不可用')
-    },
-    []
-  )
-
-  useEffect(
-    () =>
-      registerCommands({
-        settings: () => setView('settings'),
-        bookshelf: () => backToBookshelf(),
-        theme: () => toggleTheme()
-      }),
-    [setView, backToBookshelf, toggleTheme]
-  )
+  /* ---------------------- 全局快捷键（精简后） ---------------------- */
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (matchesShortcut(event, 'Ctrl+Shift+D')) {
         event.preventDefault()
-        void invoke('theme')
+        toggleTheme()
         return
       }
       if (matchesShortcut(event, 'Ctrl+,')) {
         event.preventDefault()
-        void invoke('settings')
+        setView('settings')
         return
       }
       if (matchesShortcut(event, 'Ctrl+B')) {
         event.preventDefault()
-        void invoke('bookshelf')
+        backToBookshelf()
         return
       }
       if (matchesShortcut(event, 'Ctrl+/')) {
@@ -132,7 +107,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [invoke])
+  }, [toggleTheme, setView, backToBookshelf])
 
   const page =
     view === 'settings' ? (
@@ -144,12 +119,12 @@ export default function App() {
     )
 
   return (
-    <div className="flex h-full flex-col bg-stone-100 text-stone-800">
+    <div className="flex h-full flex-col bg-ink-bg text-ink-text">
       <div className="min-h-0 flex-1">{page}</div>
 
       {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
 
-      {/* M13-A：提示与确认的唯一出口（各页不再自画横幅 / window.confirm） */}
+      {/* 提示与确认的唯一出口 */}
       <ToastHost />
       <ConfirmHost />
     </div>
