@@ -1,5 +1,4 @@
 import type {
-  AuditReport,
   CharacterCard,
   CharacterSaveInput,
   CharacterStateDelta,
@@ -9,9 +8,9 @@ import type {
   ThreadEvent,
   ThreadUpdate
 } from '@shared/types'
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { getDb } from './client'
-import { character, memoryChapter, outlineThread, review, threadEvent } from './schema'
+import { character, memoryChapter, outlineThread, threadEvent } from './schema'
 
 type MemoryRow = typeof memoryChapter.$inferSelect
 type CharacterRow = typeof character.$inferSelect
@@ -417,46 +416,10 @@ export function deleteThread(id: number): void {
   getDb().delete(outlineThread).where(eq(outlineThread.id, id)).run()
 }
 
-/* -------------------------------- 审计报告 -------------------------------- */
-
-export function saveReview(projectId: number, chapterNo: number, draftId: number | null, report: AuditReport): void {
-  const db = getDb()
-  const previous = db
-    .select({ idx: review.idx })
-    .from(review)
-    .where(and(eq(review.projectId, projectId), eq(review.chapterNo, chapterNo)))
-    .orderBy(desc(review.idx))
-    .limit(1)
-    .get()
-
-  db.insert(review)
-    .values({
-      projectId,
-      draftId,
-      chapterNo,
-      idx: (previous?.idx ?? 0) + 1,
-      content: report,
-      createdAt: Date.now()
-    })
-    .run()
-}
-
-export function getLatestReview(projectId: number, chapterNo: number): AuditReport | null {
-  const row = getDb()
-    .select()
-    .from(review)
-    .where(and(eq(review.projectId, projectId), eq(review.chapterNo, chapterNo)))
-    .orderBy(desc(review.idx))
-    .limit(1)
-    .get()
-  return row?.content ?? null
-}
-
 export function deleteMemoryForProject(projectId: number): void {
   const db = getDb()
   db.delete(memoryChapter).where(eq(memoryChapter.projectId, projectId)).run()
   db.delete(threadEvent).where(eq(threadEvent.projectId, projectId)).run()
   db.delete(outlineThread).where(eq(outlineThread.projectId, projectId)).run()
   db.delete(character).where(eq(character.projectId, projectId)).run()
-  db.delete(review).where(eq(review.projectId, projectId)).run()
 }

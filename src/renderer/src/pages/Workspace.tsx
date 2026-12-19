@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { PasteImportDialog } from '../components/DropZone'
-import BookAuditPanel from '../components/BookAuditPanel'
 import BriefPanel from '../components/BriefPanel'
-import ChapterAuditPanel from '../components/ChapterAuditPanel'
 import ChapterNav from '../components/ChapterNav'
 import DraftPanel from '../components/DraftPanel'
 import ExportDialog from '../components/ExportDialog'
@@ -32,7 +29,7 @@ import { isTypingContext, matchesShortcut } from '../shortcuts'
 import { useAppStore } from '../stores/appStore'
 import { Badge, Button, cn, IconButton, Splitter, Tabs, toast } from '../components/ui'
 
-const DOCK_IDS: DockPanelId[] = ['memory', 'audit']
+const DOCK_IDS: DockPanelId[] = ['memory']
 
 /** 头部下拉菜单：点击外部 / Esc 关闭（统一交互，不再各页自画） */
 function HeaderMenu({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
@@ -108,19 +105,14 @@ export default function Workspace() {
   const toggleFocusMode = useAppStore((s) => s.toggleFocusMode)
   const backToBookshelf = useAppStore((s) => s.backToBookshelf)
   const setView = useAppStore((s) => s.setView)
-  const openMigration = useAppStore((s) => s.openMigration)
   const currentChapterNo = useAppStore((s) => s.currentChapterNo)
   const setCurrentChapter = useAppStore((s) => s.setCurrentChapter)
-  const auditCurrent = useAppStore((s) => s.auditCurrent)
-  const openImportReview = useAppStore((s) => s.openImportReview)
   const prefs = useAppStore((s) => s.prefs)
   const prefsLoaded = useAppStore((s) => s.prefsLoaded)
   const setPref = useAppStore((s) => s.setPref)
   const recordCommandUse = useAppStore((s) => s.recordCommandUse)
 
   const [exportOpen, setExportOpen] = useState(false)
-  const [pasteOpen, setPasteOpen] = useState(false)
-  const [auditOpen, setAuditOpen] = useState(false)
 
   const project = projects.find((item) => item.id === activeProjectId) ?? null
   const projectId = project?.id ?? null
@@ -222,11 +214,9 @@ export default function Workspace() {
           setPref(layoutKey, serializeLayout(DEFAULT_LAYOUT))
         },
         focusMode: () => toggleFocusMode(),
-        'audit:chapter': () => auditCurrent(),
-        'audit:book': () => setAuditOpen(true),
         export: () => setExportOpen(true)
       }),
-    [update, applyPresetLayout, toggleFocusMode, auditCurrent, layoutKey, setPref]
+    [update, applyPresetLayout, toggleFocusMode, layoutKey, setPref]
   )
 
   /* ----------------------------- 工作区快捷键 ----------------------------- */
@@ -278,12 +268,10 @@ export default function Workspace() {
 
   const toolbarActions = useMemo(
     () => [
-      { id: 'audit:book', label: '全书体检', onClick: () => setAuditOpen(true) },
       { id: 'export', label: '导出', onClick: () => setExportOpen(true) },
-      { id: 'migration', label: '迁移向导', onClick: openMigration },
       { id: 'settings', label: '设置', onClick: () => setView('settings') }
     ],
-    [openMigration, setView]
+    [setView]
   )
   const profile = useMemo(() => readHabits(prefs), [prefs])
   const pins = useMemo(() => readPins(prefs, 'toolbar'), [prefs])
@@ -384,7 +372,7 @@ export default function Workspace() {
               </div>
             </div>
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              {layout.activeRight === 'memory' ? <MemoryPanel /> : <ChapterAuditPanel />}
+              {layout.activeRight === 'memory' && <MemoryPanel />}
             </div>
           </section>
         </>
@@ -554,7 +542,6 @@ export default function Workspace() {
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* 正文面板固定挂载、只切显隐：切 Tab / 进专注模式都不会丢未保存的编辑 */}
             <div
-              data-drop-zone="draft"
               className={
                 focusMode
                   ? 'mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col'
@@ -567,10 +554,7 @@ export default function Workspace() {
             </div>
 
             {!focusMode && layout.activeTab !== 'draft' && (
-              <div
-                className="h-full overflow-y-auto p-5"
-                data-drop-zone={layout.activeTab === 'memory' ? undefined : 'outline'}
-              >
+              <div className="h-full overflow-y-auto p-5">
                 {layout.activeTab === 'memory' ? (
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-end">
@@ -595,12 +579,6 @@ export default function Workspace() {
                   <OutlinePanel />
                 ) : (
                   <div className="rounded-panel border border-stone-200 bg-white p-5 shadow-card">
-                    <div className="mb-3 flex items-center justify-between">
-                      <span className="text-xs text-ink-subtle">可拖入 .md/.docx/.epub 或粘贴文本，自动分层解析</span>
-                      <Button size="sm" variant="secondary" onClick={() => setPasteOpen(true)}>
-                        粘贴文本导入
-                      </Button>
-                    </div>
                     <BriefPanel />
                   </div>
                 )}
@@ -614,16 +592,6 @@ export default function Workspace() {
       </div>
 
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
-      {auditOpen && <BookAuditPanel projectId={project.id} onClose={() => setAuditOpen(false)} />}
-      {pasteOpen && (
-        <PasteImportDialog
-          onClose={() => setPasteOpen(false)}
-          onSubmit={(text) => {
-            setPasteOpen(false)
-            void openImportReview({ text, kind: 'manual', projectId: activeProjectId ?? undefined })
-          }}
-        />
-      )}
     </div>
   )
 }

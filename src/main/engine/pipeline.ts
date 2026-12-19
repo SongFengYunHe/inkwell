@@ -1,17 +1,13 @@
-import type { AuditReport, ChapterDraft } from '@shared/types'
+import type { ChapterDraft } from '@shared/types'
 import { getProject, listBriefs, listDrafts, saveDraft } from '../db/repositories'
-import { getLatestReview, saveReview } from '../db/memory-repo'
 import { listSteps, upsertStep } from '../db/pipeline-repo'
 import { buildMessagesFor } from '../prompts/zh-CN'
 import { buildChapterContext } from '../llm/context'
-import { augmentContext } from '../search/recall'
-import { enqueueChapterIndex } from '../search/index-queue'
 import { invokeChat } from '../llm/invoke'
-import { auditChapter } from './audit'
 import { commitMemory } from './memory'
 
-/** 单章流水线的四个确定性步骤（计划书 §7.1） */
-export type PipelineStepKey = 'assemble' | 'draft' | 'audit' | 'memory'
+/** 单章流水线的三个确定性步骤（装配 → 起草 → 记忆） */
+export type PipelineStepKey = 'assemble' | 'draft' | 'memory'
 
 export interface RunChapterOptions {
   runId: number
@@ -19,8 +15,6 @@ export interface RunChapterOptions {
   chapterNo: number
   /** Steer：注入到本章的额外要求 / 禁止项 */
   steerGuidance: string
-  /** 是否调用 reviewer 模型做语义审计 */
-  useModelAudit: boolean
   signal: AbortSignal
   onDelta: (text: string) => void
   onStep: (step: PipelineStepKey, message: string) => void
@@ -29,13 +23,12 @@ export interface RunChapterOptions {
 export interface ChapterResult {
   chapterNo: number
   draft: ChapterDraft
-  audit: AuditReport | null
   /** 复用了断点前已完成的步骤 */
   resumed: boolean
 }
 
 /**
- * 执行单章流水线：装配 → 起草 → 审计 → 记忆。
+ * 执行单章流水线：装配 → 起草 → 记忆。
  * 每步完成后写入 `pipeline_step`；重跑同一 run 时已成功的步骤会被复用（断点恢复）。
  */
 export async function runChapter(options: RunChapterOptions): Promise<ChapterResult> {
@@ -55,9 +48,7 @@ export async function runChapter(options: RunChapterOptions): Promise<ChapterRes
   upsertStep(runId, chapterNo, 'assemble', true)
 
   const guidance = [bundle.context.userGuidance, options.steerGuidance].filter((item) => item.trim()).join('\n')
-  // A3：连写时同样按细纲召回相关回忆（不可用则原样返回）
-  const recalled = await augmentContext(bundle, signal)
-  const context = { ...recalled, userGuidance: guidance }
+  const context = { ...bundle.context, userGuidance: guidance }
 
   /* -------------------------------- 2. 起草 -------------------------------- */
   let draft: ChapterDraft
@@ -87,32 +78,10 @@ export async function runChapter(options: RunChapterOptions): Promise<ChapterRes
       source: 'write',
       content: trimmed
     })
-    // M12-C：入队即可（后台队列空闲时索引），连写不再为每章阻塞一次 embedding
-    enqueueChapterIndex(projectId, chapterNo, draft.id)
     upsertStep(runId, chapterNo, 'draft', true)
   }
 
-  /* -------------------------------- 3. 审计 -------------------------------- */
-  let audit: AuditReport | null = null
-  if (done.has('audit')) {
-    audit = getLatestReview(projectId, chapterNo)
-    resumed = true
-  } else {
-    onStep('audit', `第 ${chapterNo} 章：一致性审计`)
-    const previous = listDrafts(projectId).find((item) => item.chapterNo === chapterNo - 1)?.content ?? ''
-    audit = await auditChapter({
-      project: bundle.project,
-      brief: bundle.brief,
-      content: draft.content,
-      previousContent: previous,
-      useModel: options.useModelAudit,
-      signal
-    })
-    saveReview(projectId, chapterNo, draft.id, audit)
-    upsertStep(runId, chapterNo, 'audit', true)
-  }
-
-  /* ------------------------------ 4. 记忆回写 ------------------------------ */
+  /* ------------------------------ 3. 记忆回写 ------------------------------ */
   if (done.has('memory')) {
     resumed = true
   } else {
@@ -128,7 +97,7 @@ export async function runChapter(options: RunChapterOptions): Promise<ChapterRes
     upsertStep(runId, chapterNo, 'memory', true)
   }
 
-  return { chapterNo, draft, audit, resumed }
+  return { chapterNo, draft, resumed }
 }
 
 /** 把既有正文按章重算记忆与真相文件（投影重建，§5.2） */

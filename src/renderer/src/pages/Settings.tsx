@@ -1,45 +1,17 @@
 import { useEffect, useState } from 'react'
-import AgentPanel from '../components/AgentPanel'
-import AuditConfigPanel from '../components/AuditConfigPanel'
-import PackPanel from '../components/PackPanel'
-import BackupPanel from '../components/BackupPanel'
-import PromptPanel from '../components/PromptPanel'
 import ProviderPanel from '../components/ProviderPanel'
 import RoutePanel from '../components/RoutePanel'
-import TrashPanel from '../components/TrashPanel'
-import UpdatePanel from '../components/UpdatePanel'
-import VectorPanel from '../components/VectorPanel'
 import UsagePanel from '../components/UsagePanel'
 import ThemeToggle from '../components/ThemeToggle'
-import { BUTTON_PRIMARY, INPUT_CLASS, Labeled } from '../components/ui'
 import { useAppStore } from '../stores/appStore'
 
-type SettingsTab =
-  | 'official'
-  | 'agent'
-  | 'proxy'
-  | 'route'
-  | 'usage'
-  | 'prompt'
-  | 'rag'
-  | 'review'
-  | 'pack'
-  | 'data'
-  | 'trash'
-  | 'about'
+type SettingsTab = 'official' | 'proxy' | 'route' | 'usage' | 'about'
 
 const TABS: Array<{ key: SettingsTab; label: string }> = [
   { key: 'official', label: '官方 API（BYOK）' },
-  { key: 'agent', label: 'Agent 模式（MCP）' },
   { key: 'proxy', label: '自定义端点' },
   { key: 'route', label: '角色-模型路由' },
   { key: 'usage', label: '用量' },
-  { key: 'prompt', label: '提示词' },
-  { key: 'rag', label: '向量检索' },
-  { key: 'review', label: '审稿口径' },
-  { key: 'pack', label: '题材包' },
-  { key: 'data', label: '数据与备份' },
-  { key: 'trash', label: '回收站' },
   { key: 'about', label: '关于' }
 ]
 
@@ -51,29 +23,15 @@ const PRIVACY_POINTS: Array<{ title: string; detail: string }> = [
   { title: '无遥测', detail: '不采集设备信息、使用统计或崩溃日志上传；用量仪表盘仅记录本地调用记账。' }
 ]
 
-/** 「关于」Tab：隐私声明 + 写作目标设置 */
+/** 「关于」Tab：隐私声明 + 版本信息 */
 function AboutPanel() {
-  const stat = useAppStore((s) => s.stat)
-  const loadStat = useAppStore((s) => s.loadStat)
-  const saveGoal = useAppStore((s) => s.saveGoal)
-
-  const [dailyWords, setDailyWords] = useState(3000)
-  const [dailyChapters, setDailyChapters] = useState(1)
-
-  useEffect(() => {
-    void loadStat()
-  }, [loadStat])
-
-  useEffect(() => {
-    if (stat) {
-      setDailyWords(stat.goal.dailyWords)
-      setDailyChapters(stat.goal.dailyChapters)
-    }
-  }, [stat])
-
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <UpdatePanel />
+      <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-medium text-stone-700">Inkwell</h2>
+        <p className="mt-2 text-xs leading-5 text-stone-600">本地优先的 AI 长篇小说写作工作台。</p>
+        <p className="mt-1 text-xs text-stone-400">版本 1.0.1</p>
+      </section>
 
       <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         <h2 className="text-sm font-medium text-stone-700">隐私与后台行为</h2>
@@ -87,42 +45,6 @@ function AboutPanel() {
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-medium text-stone-700">写作目标</h2>
-        <p className="mt-1 text-xs text-stone-400">
-          今日进度 {stat?.today.wordsAdded.toLocaleString() ?? 0} 字 · 连续达标 {stat?.streak ?? 0} 天
-        </p>
-        <div className="mt-3 grid grid-cols-2 gap-4">
-          <Labeled label="每日字数目标">
-            <input
-              type="number"
-              min={0}
-              max={1_000_000}
-              value={dailyWords}
-              onChange={(event) => setDailyWords(Number(event.target.value) || 0)}
-              className={INPUT_CLASS}
-            />
-          </Labeled>
-          <Labeled label="每日章节目标">
-            <input
-              type="number"
-              min={0}
-              max={1000}
-              value={dailyChapters}
-              onChange={(event) => setDailyChapters(Number(event.target.value) || 0)}
-              className={INPUT_CLASS}
-            />
-          </Labeled>
-        </div>
-        <button
-          type="button"
-          onClick={() => void saveGoal({ dailyWords, dailyChapters })}
-          className={`mt-4 ${BUTTON_PRIMARY}`}
-        >
-          保存目标
-        </button>
       </section>
     </div>
   )
@@ -151,16 +73,9 @@ export default function Settings() {
         </button>
         <div>
           <h1 className="text-base font-medium">设置 · 模型接入</h1>
-          <p className="text-xs text-stone-400">三种接入方式可混用；密钥经系统级加密后仅存本地。</p>
+          <p className="text-xs text-stone-400">官方 API 与自定义端点可混用；密钥经系统级加密后仅存本地。</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setView('library')}
-            className="rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-stone-600 transition hover:bg-stone-50"
-          >
-            书库管理
-          </button>
           <ThemeToggle />
         </div>
       </header>
@@ -184,16 +99,9 @@ export default function Settings() {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
         {tab === 'official' && <ProviderPanel kind="openai-compatible" />}
-        {tab === 'agent' && <AgentPanel />}
         {tab === 'proxy' && <ProviderPanel kind="custom-reverse-proxy" />}
         {tab === 'route' && <RoutePanel />}
         {tab === 'usage' && <UsagePanel />}
-        {tab === 'prompt' && <PromptPanel />}
-        {tab === 'rag' && <VectorPanel />}
-        {tab === 'review' && <AuditConfigPanel />}
-        {tab === 'pack' && <PackPanel />}
-        {tab === 'data' && <BackupPanel />}
-        {tab === 'trash' && <TrashPanel />}
         {tab === 'about' && <AboutPanel />}
       </div>
     </div>

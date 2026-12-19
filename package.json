@@ -15,16 +15,8 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "smoke": "electron-vite build && electron . --smoke",
     "smoke:llm": "electron-vite build && electron . --smoke-llm",
-    "smoke:mcp": "electron-vite build && electron . --smoke-mcp",
     "smoke:m3": "electron-vite build && electron . --smoke-m3",
     "smoke:m4": "electron-vite build && electron . --smoke-m4",
-    "smoke:m5": "electron-vite build && electron . --smoke-m5",
-    "smoke:m6": "electron-vite build && electron . --smoke-m6",
-    "smoke:m7": "electron-vite build && electron . --smoke-m7",
-    "smoke:m8": "electron-vite build && electron . --smoke-m8",
-    "smoke:m9": "electron-vite build && electron . --smoke-m9",
-    "smoke:m10": "electron-vite build && electron . --smoke-m10",
-    "smoke:m11": "electron-vite build && electron . --smoke-m11",
     "smoke:m12": "electron-vite build && electron . --smoke-m12",
     "smoke:m13": "electron-vite build && electron . --smoke-m13",
     "smoke:m14": "electron-vite build && electron . --smoke-m14",
@@ -35,10 +27,8 @@
     "dist:win": "npm run clean:release && electron-vite build && electron-builder --win --publish never"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.30.1",
     "better-sqlite3": "^13.0.3",
     "drizzle-orm": "^0.45.3",
-    "electron-updater": "^6.8.9",
     "zod": "^4.6.5"
   },
   "devDependencies": {

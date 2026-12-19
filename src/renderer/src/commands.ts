@@ -6,7 +6,7 @@
  *
  * 执行采用「注册处理器」而非把逻辑塞进常量：
  *   - 全局命令由 App 注册（设置 / 书架 / 主题…）；
- *   - 工作区命令由 Workspace 注册（切面板 / 预设 / 审计 / 导出…）。
+ *   - 工作区命令由 Workspace 注册（切面板 / 预设 / 导出…）。
  * 未注册的命令在界面上灰显，点它不会静默失败。
  */
 
@@ -16,14 +16,13 @@ export interface CommandSpec {
   id: string
   label: string
   group: CommandGroup
-  /** 面板 / 检索里有更短的说明时用它 */
+  /** 面板 / 工具栏里有更短的说明时用它 */
   hint?: string
 }
 
 export const COMMANDS: CommandSpec[] = [
   // 全局
   { id: 'settings', label: '打开设置', group: '全局' },
-  { id: 'library', label: '打开书库管理', group: '全局' },
   { id: 'bookshelf', label: '返回书架', group: '全局' },
   { id: 'theme', label: '切换深浅主题', group: '全局' },
   // 工作区：面板
@@ -33,15 +32,12 @@ export const COMMANDS: CommandSpec[] = [
   { id: 'tab:memory', label: '切到「记忆」', group: '工作区' },
   // 工作区：布局
   { id: 'preset:focus', label: '布局预设：专注写作', group: '工作区' },
-  { id: 'preset:compare', label: '布局预设：对照修订', group: '工作区' },
+  { id: 'preset:compare', label: '布局预设：对照写作', group: '工作区' },
   { id: 'preset:research', label: '布局预设：素材研究', group: '工作区' },
   { id: 'layout:reset', label: '重置本项目的布局记忆', group: '工作区' },
   { id: 'focusMode', label: '专注模式开关', group: '工作区' },
   // 动作
-  { id: 'audit:chapter', label: '运行本章一致性审计', group: '动作' },
-  { id: 'audit:book', label: '全书体检', group: '动作' },
-  { id: 'export', label: '导出当前项目', group: '动作' },
-  { id: 'migration', label: '打开迁移向导', group: '全局' }
+  { id: 'export', label: '导出当前项目', group: '动作' }
 ]
 
 export const COMMAND_MAP: Record<string, CommandSpec> = Object.fromEntries(

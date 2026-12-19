@@ -28,8 +28,6 @@ publish:
 files:
   - out/**/*
   - package.json
-  # 自检用的分层解析样本：体积可忽略，但带上它安装版也能跑 --smoke-m7 自检
-  - src/main/smoke/fixtures/**
   - '!**/*.map'
   - '!**/*.ts'
   - '!**/{.eslintrc,.editorconfig,.gitignore,.gitattributes}'

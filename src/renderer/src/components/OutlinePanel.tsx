@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useAppStore } from '../stores/appStore'
-import StylePanel from './StylePanel'
 import VolumePanel from './VolumePanel'
 import { BUTTON_GHOST, BUTTON_PRIMARY, INPUT_CLASS, Labeled, confirmDialog } from './ui'
 
@@ -162,10 +161,6 @@ export default function OutlinePanel() {
       </div>
 
       <div className="md:col-span-2 mt-2 border-t border-stone-200 pt-5">
-        <StylePanel projectId={project.id} />
-      </div>
-
-      <div className="md:col-span-2 border-t border-stone-200 pt-5">
         <VolumePanel projectId={project.id} />
       </div>
     </form>

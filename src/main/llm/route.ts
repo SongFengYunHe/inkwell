@@ -4,14 +4,19 @@ import { getDb } from '../db/client'
 import { roleRoute } from '../db/schema'
 import { getActiveProvider, getProviderById } from '../providers/store'
 
-export const ALL_ROLES: LlmRoleName[] = ['architect', 'writer', 'reviewer', 'extractor', 'embedder']
+export const ALL_ROLES: LlmRoleName[] = ['architect', 'writer', 'extractor']
 
 type RouteRow = typeof roleRoute.$inferSelect
 
-function toDto(row: RouteRow): RoleRoute {
+/** 旧库里可能残留已删除角色（reviewer / embedder）的路由行，读取时按白名单忽略 */
+function isLlmRoleName(value: string): value is LlmRoleName {
+  return (ALL_ROLES as string[]).includes(value)
+}
+
+function toDto(row: RouteRow & { role: LlmRoleName }): RoleRoute {
   return {
     id: row.id,
-    role: row.role as LlmRoleName,
+    role: row.role,
     providerId: row.providerId,
     model: row.model,
     fallbackChain: row.fallbackChain ?? [],
@@ -21,7 +26,13 @@ function toDto(row: RouteRow): RoleRoute {
 }
 
 export function listRoutes(): RoleRoute[] {
-  return getDb().select().from(roleRoute).orderBy(asc(roleRoute.id)).all().map(toDto)
+  return getDb()
+    .select()
+    .from(roleRoute)
+    .orderBy(asc(roleRoute.id))
+    .all()
+    .filter((row): row is RouteRow & { role: LlmRoleName } => isLlmRoleName(row.role))
+    .map(toDto)
 }
 
 export function saveRoute(input: RoleRouteSaveInput): RoleRoute {
@@ -39,9 +50,9 @@ export function saveRoute(input: RoleRouteSaveInput): RoleRoute {
   const existing = db.select().from(roleRoute).where(eq(roleRoute.role, input.role)).get()
   if (existing) {
     const row = db.update(roleRoute).set(values).where(eq(roleRoute.id, existing.id)).returning().get()
-    return toDto(row)
+    return toDto(row as RouteRow & { role: LlmRoleName })
   }
-  return toDto(db.insert(roleRoute).values(values).returning().get())
+  return toDto(db.insert(roleRoute).values(values).returning().get() as RouteRow & { role: LlmRoleName })
 }
 
 export function deleteRoute(role: LlmRoleName): void {

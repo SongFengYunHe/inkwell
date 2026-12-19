@@ -80,7 +80,7 @@ export function gracefulShutdown(): Promise<void> {
     for (const timer of timers) clearInterval(timer)
     timers.clear()
 
-    // 4) 自定义清理（MCP 子进程、文件句柄等）
+    // 4) 自定义清理（在途连写任务等）
     for (const cleanup of cleanups) {
       try {
         await cleanup()

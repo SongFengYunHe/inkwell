@@ -137,7 +137,7 @@ export type DraftSaveInput = Partial<Omit<ChapterDraft, 'id' | 'createdAt' | 'up
 export type ProviderKind = 'openai-compatible' | 'custom-reverse-proxy'
 
 /** 创作角色（计划书 §6.1） */
-export type LlmRoleName = 'architect' | 'writer' | 'reviewer' | 'extractor' | 'embedder'
+export type LlmRoleName = 'architect' | 'writer' | 'extractor'
 
 /** 模型接入配置（对应计划书 §5.1 `provider` 表） */
 export interface Provider {
@@ -512,7 +512,7 @@ export interface PipelineStep {
   id: number
   runId: number
   chapterNo: number
-  /** assemble | draft | audit | memory | skip */
+  /** assemble | draft | memory | skip */
   step: string
   ok: boolean
   attempt: number
@@ -575,7 +575,7 @@ export interface FixResult {
 }
 
 /** 导出格式 */
-export type ExportFormat = 'txt' | 'md' | 'docx' | 'epub' | 'pdf'
+export type ExportFormat = 'txt' | 'md' | 'docx' | 'epub'
 
 export interface ExportInput {
   projectId: number
@@ -1294,8 +1294,6 @@ export interface InkwellApi {
     create(input: ProjectCreateInput): Promise<Project>
     update(input: ProjectUpdateInput): Promise<Project>
     remove(id: number): Promise<void>
-    /** 打开文件对话框并导入 Vela 工程；用户取消时返回 null */
-    importVela(): Promise<VelaImportSummary | null>
   }
   brief: {
     list(projectId: number): Promise<ChapterBrief[]>
@@ -1311,10 +1309,6 @@ export interface InkwellApi {
     content(input: DraftContentInput): Promise<ChapterDraft | null>
     save(input: DraftSaveInput): Promise<ChapterDraft>
     remove(id: number): Promise<void>
-    /** 对某章正文跑完整审计并落库，返回报告 */
-    audit(projectId: number, chapterNo: number): Promise<AuditReport>
-    /** 一键修复：审计 → 确定性去 AI 味 + 可选模型定点修复 → 重审 */
-    fix(input: FixChapterInput): Promise<FixResult>
   }
   /** 导出成书 */
   export: {
@@ -1337,10 +1331,6 @@ export interface InkwellApi {
   usage: {
     summary(): Promise<UsageSummary>
   }
-  bridge: {
-    /** 任务单桥：导出某章的任务单（含完整提示词）到本地文件 */
-    exportTask(projectId: number, chapterNo: number): Promise<BridgeTaskExport>
-  }
   generate: {
     start(input: GenerateStartInput): Promise<void>
     abort(requestId: string): Promise<void>
@@ -1352,12 +1342,10 @@ export interface InkwellApi {
     abort(requestId: string): Promise<void>
     onEvent(listener: (event: WizardEvent) => void): () => void
   }
-  /** 记忆面板：七个真相文件 + 章节审计报告 */
+  /** 记忆面板：七个真相文件 */
   memory: {
     /** 读取七个真相文件（只读投影） */
     truthFiles(projectId: number): Promise<TruthFiles>
-    /** 读取某章最新审计报告 */
-    latestAudit(projectId: number, chapterNo: number): Promise<AuditReport | null>
     /** 从既有正文按章重算记忆与真相文件（投影重建） */
     rebuild(projectId: number): Promise<{ chapters: number }>
   }
@@ -1382,143 +1370,10 @@ export interface InkwellApi {
     latest(projectId: number): Promise<PipelineRun | null>
     onEvent(listener: (event: PipelineEvent) => void): () => void
   }
-  app: {
-    /** 数据库文件绝对路径，用于排查与备份 */
-    dbPath(): Promise<string>
-    /** MCP Server 入口的绝对路径，供外部 Agent 配置使用 */
-    mcpEntry(): Promise<string>
-    /** MCP Server 的启动方式（含可直接粘贴的配置 JSON） */
-    mcpLaunch(): Promise<McpLaunchConfig>
-    /** 打开目录选择对话框，返回所选目录（取消为 null） */
-    pickFolder(): Promise<string | null>
-    /** M7：打开文件选择对话框（docx/epub/txt/md/json/vela），返回所选文件（取消为 null） */
-    pickFile(): Promise<string | null>
-    /** 在系统文件管理器中打开路径 */
-    openPath(path: string): Promise<void>
-    /** 清理 Electron 运行时缓存 */
-    clearCache(): Promise<{ freedBytes: number }>
-  }
-  /** M6：多书库（像 VSCode 工作区一样自由切换） */
+  /** 单书库启动 */
   library: {
-    /** 解析启动态：活动库 / 全部库 / 是否需要引导 */
+    /** 解析启动态：活动库 / 是否需要注意 */
     bootstrap(): Promise<LibraryBootstrap>
-    list(): Promise<LibraryInfo[]>
-    /** 在指定目录新建书库（目录可不存在，会创建） */
-    create(input: { name: string; path: string }): Promise<LibraryInfo>
-    /** 挂载一个已存在的书库目录 */
-    add(input: { name: string; path: string }): Promise<LibraryInfo>
-    /** 切换活动书库（先关旧库再开新库） */
-    switch(id: string): Promise<{ ok: boolean }>
-    /** 库被移动/改名后重新指路 */
-    locate(input: { id: string; path: string }): Promise<LibraryInfo>
-    /** 从列表移除（deleteFiles 为 true 时同时删除磁盘文件） */
-    remove(input: { id: string; deleteFiles: boolean }): Promise<{ ok: boolean }>
-    rename(input: { id: string; name: string }): Promise<{ ok: boolean }>
-    /** 创库 / 挂载前的目录预检 */
-    precheck(path: string): Promise<LibraryPrecheck>
-    /** 启动迁移向导：把旧 userData 库迁到目标目录（可中断、可回滚） */
-    migrate(input: MigrationRequest): Promise<MigrationResult>
-    /** R1：取消正在进行的迁移（走 utilityProcess，取消后目标半成品会被清理、指针不变） */
-    cancelMigrate(): Promise<{ ok: boolean }>
-    /** 放弃迁移引导（之后不再自动弹出） */
-    dismissMigration(): Promise<void>
-    /** 迁移确认无误后清理 userData 里的旧库文件 */
-    purgeLegacy(): Promise<{ ok: boolean; freedBytes: number }>
-    /** 读取 / 写入书库相关设置 */
-    settings(): Promise<LibrarySettings>
-    saveSettings(settings: Partial<LibrarySettings>): Promise<LibrarySettings>
-  }
-  /** M6：回收站（软删除） */
-  trash: {
-    list(): Promise<TrashItem[]>
-    /** 恢复条目；章节号冲突时自动排到末尾 */
-    restore(item: { kind: 'project' | 'chapter'; id: number }): Promise<{ ok: boolean; chapterNo?: number }>
-    /** 彻底删除单条 */
-    purge(item: { kind: 'project' | 'chapter'; id: number }): Promise<void>
-    /** 清空回收站 */
-    empty(): Promise<{ removed: number }>
-  }
-  /** M6：自动备份 */
-  backup: {
-    list(): Promise<BackupInfo[]>
-    /** 立即备份一份（VACUUM INTO） */
-    create(): Promise<BackupInfo>
-    /** 恢复某份备份（恢复前自动先备份当前库） */
-    restore(name: string): Promise<{ ok: boolean }>
-    remove(name: string): Promise<void>
-    /** 在文件管理器中显示备份目录 */
-    reveal(): Promise<void>
-  }
-  /** M7：内容导入与解析（拖拽 / 粘贴 → 解析 → 差异预览 → 提交） */
-  import: {
-    /** 从文件路径或粘贴文本创建导入会话（含解析树、体检、逐条差异） */
-    analyze(input: ImportAnalyzeInput): Promise<ImportSession>
-    /** 读取某个暂存会话（刷新页面后恢复） */
-    session(id: string): Promise<ImportSession | null>
-    /** 改单条 action / enabled */
-    updateItem(input: ImportUpdateItemInput): Promise<ImportSession>
-    /** 批量改多条（全选 / 只选新建等）：一次 IPC 往返，避免逐条往返把界面按死 */
-    updateItems(input: ImportUpdateItemsInput): Promise<ImportSession>
-    /** 重跑体检（可自定义必填字段） */
-    validate(input: ImportValidateInput): Promise<ImportSession>
-    /** 仅落库 enabled 的条目；返回实际写入章数 */
-    commit(sessionId: string): Promise<{ committed: number }>
-    cancel(sessionId: string): Promise<void>
-    onEvent(listener: (event: ImportEvent) => void): () => void
-  }
-  /** M8：全文检索（细纲 / 正文 / 记忆；短查询自动 LIKE 回退） */
-  search: {
-    query(input: SearchQueryInput): Promise<SearchResult>
-  }
-  /** M8：全书一键体检（默认确定性审计；勾选后模型语义审计，需预估确认、可中止） */
-  audit: {
-    book(input: BookAuditStartInput): Promise<BookAuditStartResult>
-    abort(taskId: string): Promise<void>
-    onEvent(listener: (event: BookAuditEvent) => void): () => void
-    /** M10：读取审计维度配置 */
-    config(): Promise<AuditConfig>
-    /** M10：保存审计维度配置 */
-    saveConfig(input: AuditConfigSaveInput): Promise<AuditConfig>
-    /** M10：列出全部可用维度名（供设置页渲染开关） */
-    dimensions(): Promise<string[]>
-  }
-  /** M8：写作统计与目标 */
-  stat: {
-    summary(): Promise<StatSummary>
-    setGoal(input: StatSetGoalInput): Promise<StatSummary>
-  }
-  /** A1：可覆写提示词模板（计划书 §12 的关键提示词资产） */
-  prompt: {
-    list(): Promise<PromptTemplateInfo[]>
-    save(input: PromptTemplateSaveInput): Promise<PromptTemplateInfo>
-    reset(key: string): Promise<PromptTemplateInfo>
-  }
-  /** A2：文风仿写画像 + M10：文风一致性体检 */
-  style: {
-    get(projectId: number): Promise<StyleProfile | null>
-    generate(input: StyleProfileGenerateInput): Promise<StyleProfile>
-    clear(projectId: number): Promise<void>
-    /** M10：对某章做文风一致性体检（确定性指标；useModel 时追加模型复核） */
-    audit(input: { projectId: number; chapterNo: number; useModel?: boolean }): Promise<StyleAuditReport>
-    /** M10：整本平均文风贴合度（未生成画像时为 null） */
-    score(projectId: number): Promise<number | null>
-  }
-  /** A3：向量检索（RAG） */
-  vector: {
-    status(projectId: number): Promise<VectorIndexStatus>
-    /** 重建索引（只索引未删除项目和章节） */
-    rebuild(projectId: number): Promise<VectorIndexResult>
-    /** 调试用：直接检索 */
-    query(input: { projectId: number; text: string; limit?: number }): Promise<VectorRecallHit[]>
-    clear(projectId: number): Promise<void>
-  }
-  /** A4：自动更新 */
-  update: {
-    status(): Promise<UpdateStatus>
-    check(): Promise<UpdateStatus>
-    download(): Promise<UpdateStatus>
-    install(): Promise<void>
-    onEvent(listener: (event: UpdateStatus) => void): () => void
   }
   /** A5：分卷（计划书 §5.1 volume） */
   volume: {
@@ -1526,24 +1381,11 @@ export interface InkwellApi {
     save(input: VolumeSaveInput): Promise<Volume[]>
     remove(id: number): Promise<Volume[]>
   }
-  /** A5：修订记录（计划书 §5.1 draft_revision）+ M10：回退 */
-  revision: {
-    list(projectId: number, chapterNo: number): Promise<DraftRevision[]>
-    /** M10：回退到某条修订之前（落一个新版本，不覆盖历史） */
-    revert(input: { projectId: number; chapterNo: number; revisionId: number }): Promise<RevertRevisionResult>
-  }
   /** R12：角色卡（真相文件 character_matrix 的可编辑来源） */
   character: {
     list(projectId: number): Promise<CharacterCard[]>
     save(input: CharacterSaveInput): Promise<CharacterCard[]>
     remove(id: number): Promise<CharacterCard[]>
-  }
-  /** M11：题材包（题材 + 提示词覆写 + 校验模板）导入导出 */
-  pack: {
-    /** 导出到用户选择的文件；取消时返回 null */
-    export(input: PackExportInput): Promise<{ path: string } | null>
-    /** 从用户选择的文件导入；取消时返回 null */
-    import(): Promise<PackImportResult | null>
   }
   /** M13：UI 偏好持久化（键值对，值由渲染层序列化） */
   pref: {
@@ -1552,8 +1394,4 @@ export interface InkwellApi {
     remove: (key: string) => Promise<void>
     reset: () => Promise<void>
   }
-  /** M7：Electron 44 已移除 File.path，拖拽落点必须经 preload 的 webUtils 解析 */
-  resolveDropPath(file: File): string
-  /** 主进程 → 渲染进程：迁移进度推送通道 */
-  onMigrationEvent(listener: (event: MigrationEvent) => void): () => void
 }

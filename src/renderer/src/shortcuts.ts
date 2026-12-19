@@ -17,7 +17,6 @@ export interface ShortcutSpec {
 }
 
 export const SHORTCUTS: ShortcutSpec[] = [
-  { id: 'palette', group: '全局', keys: 'Ctrl+K', label: '命令面板（检索 / 跳章 / 操作）' },
   { id: 'help', group: '全局', keys: '?', label: '快捷键速查' },
   { id: 'shortcutHelpAlt', group: '全局', keys: 'Ctrl+/', label: '快捷键速查' },
   { id: 'settings', group: '全局', keys: 'Ctrl+,', label: '打开设置' },
@@ -29,7 +28,7 @@ export const SHORTCUTS: ShortcutSpec[] = [
   { id: 'panel4', group: '工作区', keys: 'Ctrl+Shift+4', label: '切到「记忆」' },
   { id: 'focus', group: '工作区', keys: 'Alt+F', label: '专注模式开关' },
   { id: 'preset1', group: '工作区', keys: 'Alt+1', label: '布局预设：专注写作' },
-  { id: 'preset2', group: '工作区', keys: 'Alt+2', label: '布局预设：对照修订' },
+  { id: 'preset2', group: '工作区', keys: 'Alt+2', label: '布局预设：对照写作' },
   { id: 'preset3', group: '工作区', keys: 'Alt+3', label: '布局预设：素材研究' },
   { id: 'prevChapter', group: '工作区', keys: 'Alt+↑', label: '上一章' },
   { id: 'nextChapter', group: '工作区', keys: 'Alt+↓', label: '下一章' }

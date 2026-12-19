@@ -32,7 +32,7 @@ export function initDatabase(filePath: string, options: InitDatabaseOptions = {}
     connection.pragma(`journal_mode = ${mode}`)
     connection.pragma('foreign_keys = ON')
     connection.pragma('synchronous = NORMAL')
-    // 桌面应用与 MCP Server 可能同时打开同一个库，给写入留出重试时间
+    // 给写入留出重试时间，避免并发打开同一库时报 SQLITE_BUSY
     connection.pragma('busy_timeout = 5000')
 
     runMigrations(connection, filePath)
@@ -62,7 +62,7 @@ export function getDb(): InkwellDatabase {
 
 /**
  * 获取底层 better-sqlite3 连接。
- * drizzle 不支持 FTS5 的 MATCH / snippet 语法，检索模块（search/fts.ts）需要原生 SQL。
+ * drizzle 不支持 PRAGMA / EXPLAIN QUERY PLAN 等原生能力，自检断言需要原生 SQL。
  */
 export function getRawSqlite(): Database.Database {
   if (!sqlite) throw new Error('数据库尚未初始化，请先调用 initDatabase()')
@@ -141,8 +141,6 @@ function backupBeforeMigrate(
 ): void {
   if (appliedCount <= 0) return
   const dir = join(dirname(filePath), 'backups')
-  // reason 里带版本号、且纳入 backups 的命名规范（BACKUP_RE 已放宽到 [a-z0-9-]+），
-  // 这样迁移前快照会出现在「备份」列表里，也参与轮转，不会无限堆积。
   const base = `inkwell-${backupStamp()}-premigrate-v${targetVersion}`
   let target = join(dir, `${base}.db`)
   try {
@@ -229,12 +227,3 @@ export function latestSchemaVersion(): number {
   return migrations.reduce((max, item) => Math.max(max, item.version), 0)
 }
 
-/**
- * 用当前连接生成一份一致快照（SQLite 官方在线备份）。
- * WAL 会被合并进目标文件，因此可作为干净的备份 / 迁移载体。
- */
-export function vacuumInto(targetPath: string): void {
-  if (!sqlite) throw new Error('数据库尚未初始化')
-  sqlite.pragma('wal_checkpoint(TRUNCATE)')
-  sqlite.exec(`VACUUM INTO '${targetPath.replace(/'/g, "''")}'`)
-}

@@ -1,7 +1,7 @@
 const ENC_PREFIX = 'enc:'
 const PLAIN_PREFIX = 'plain:'
 
-/** Electron safeStorage 的最小接口（避免 security 层直接依赖 electron，供 MCP 独立进程复用） */
+/** Electron safeStorage 的最小接口（避免 security 层直接依赖 electron） */
 export interface SecretCrypto {
   isEncryptionAvailable(): boolean
   encryptString(plain: string): Buffer
@@ -12,8 +12,7 @@ let crypto: SecretCrypto | null = null
 
 /**
  * 由 Electron 主进程注入 safeStorage。
- * MCP Server 等独立运行时不会注入：此时加密降级为 base64 明文标注，
- * 且无法解开桌面端写入的 `enc:` 密钥（属预期行为，不影响落盘与写作）。
+ * 无法注入时加密降级为 base64 明文标注，且无法解开桌面端写入的 `enc:` 密钥。
  */
 export function setSecretCrypto(impl: SecretCrypto | null): void {
   crypto = impl

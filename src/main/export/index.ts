@@ -21,7 +21,7 @@ export interface ExportVolume {
   chapters: ExportChapter[]
 }
 
-/** 成书装配结果（TXT / MD / DOCX / EPUB / PDF 共用） */
+/** 成书装配结果（TXT / MD / DOCX / EPUB 共用） */
 export interface CollectedBook {
   project: Project
   volumes: ExportVolume[]
@@ -352,12 +352,6 @@ export async function exportProject(input: ExportInput, defaultDir: string): Pro
       case 'epub':
         await write('epub', 'epub', buildEpub(project, volumes))
         break
-      case 'pdf': {
-        // 动态引入：PDF 需要隐藏窗口与 Chromium 打印链路，避免主进程启动时就加载
-        const { exportPdf } = await import('./pdf')
-        files.push(...(await exportPdf({ projectId: project.id, outDir: dir })))
-        break
-      }
     }
   }
 

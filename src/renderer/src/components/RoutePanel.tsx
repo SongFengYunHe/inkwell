@@ -6,9 +6,7 @@ import { BUTTON_GHOST, BUTTON_PRIMARY, INPUT_CLASS } from './ui'
 const ROLES: Array<{ key: LlmRoleName; label: string; hint: string }> = [
   { key: 'architect', label: '架构', hint: '总大纲 / 逐章细纲 / 新建向导' },
   { key: 'writer', label: '写作', hint: '章节正文 / 续写 / 重写 / 润色' },
-  { key: 'reviewer', label: '审稿', hint: '一致性审计（M3 起启用）' },
-  { key: 'extractor', label: '抽取', hint: '摘要 / 状态抽取（M3 起启用）' },
-  { key: 'embedder', label: '向量', hint: 'RAG 检索（M3 起启用）' }
+  { key: 'extractor', label: '抽取', hint: '摘要 / 状态抽取（M3 起启用）' }
 ]
 
 function RouteEditor({ role, label, hint }: { role: LlmRoleName; label: string; hint: string }) {

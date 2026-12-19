@@ -3,7 +3,7 @@ import type { ChatMessage } from '../providers/types'
 import { resolveTargets, type ResolvedTarget } from './route'
 import { recordLlmCall } from './usage'
 
-export type LlmRole = 'architect' | 'writer' | 'reviewer' | 'extractor' | 'embedder'
+export type LlmRole = 'architect' | 'writer' | 'extractor'
 
 export interface InvokeInput {
   role: LlmRole

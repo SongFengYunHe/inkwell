@@ -24,8 +24,6 @@ const controls = new Map<string, PipelineControl>()
 export interface RunPipelineOptions {
   requestId: string
   run: PipelineRun
-  /** 是否用 reviewer 模型补充语义审计 */
-  useModelAudit: boolean
   emit: (event: PipelineEvent) => void
 }
 
@@ -48,11 +46,11 @@ function waitDecision(control: PipelineControl): Promise<Decision> {
 
 /**
  * 连写队列主循环（计划书 §7.4）：
- * 逐章跑「装配 → 起草 → 审计 → 记忆」，每章结束推进 cursor；
+ * 逐章跑「装配 → 起草 → 记忆」，每章结束推进 cursor；
  * 支持暂停 / 继续、Steer 注入、逐章验收、跳过，以及崩溃后的断点续跑。
  */
 export async function runPipeline(options: RunPipelineOptions): Promise<void> {
-  const { requestId, emit, useModelAudit } = options
+  const { requestId, emit } = options
   let run = options.run
 
   const control: PipelineControl = {
@@ -105,12 +103,11 @@ export async function runPipeline(options: RunPipelineOptions): Promise<void> {
       const abort = new AbortController()
       control.currentAbort = abort
 
-      const result = await runChapter({
+      await runChapter({
         runId: run.id,
         projectId: run.projectId,
         chapterNo: chapter,
         steerGuidance: control.steerGuidance,
-        useModelAudit,
         signal: abort.signal,
         onDelta: () => undefined,
         onStep: (step: PipelineStepKey, message: string) => {
@@ -121,7 +118,7 @@ export async function runPipeline(options: RunPipelineOptions): Promise<void> {
 
       run = updateRun(run.id, { cursor: chapter + 1 })
       written += 1
-      emit({ requestId, type: 'chapter_done', run, chapterNo: chapter, audit: result.audit })
+      emit({ requestId, type: 'chapter_done', run, chapterNo: chapter, audit: null })
 
       // 逐章验收：暂停等待用户确认
       if (run.requireAccept) {

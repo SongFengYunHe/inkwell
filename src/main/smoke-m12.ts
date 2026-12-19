@@ -9,8 +9,6 @@ import {
   saveBrief,
   saveDraft
 } from './db/repositories'
-import { listTrash, purgeTrash } from './db/trash'
-import { drainIndexQueue, enqueueChapterIndex } from './search/index-queue'
 
 /**
  * M12（性能与稳定性）端到端自检：electron . --smoke-m12
@@ -20,10 +18,9 @@ import { drainIndexQueue, enqueueChapterIndex } from './search/index-queue'
  *   2. 「打开」100 章项目（批量写库 + 拉正文列表）后 RSS 增幅可控；
  *   3. 连写 10 章并每次都「回书架」拉一次列表，RSS 不得单调增长。
  *
- * 另附两条回归断言：
+ * 另附回归断言：
  *   - R10 正文列表字段裁剪（listDraftSummaries 不含 content）；
- *   - M12-C 索引队列可安全排空（无 embedder 时原地返回、不抛错）；
- *   - 书库 schema 已升到含 embedding_queue 的 v10。
+ *   - 书库 schema 已升到 v11。
  *
  * 说明：虚拟滚动 / 懒加载是渲染进程侧行为，主进程 RSS 只能作为代理指标，
  * 真正的 UI 抖动仍需人工在 200+ 章项目上验证。
@@ -41,7 +38,6 @@ function cleanup(): void {
   for (const item of listProjects()) {
     if (item.name.startsWith(PROJECT_PREFIX)) deleteProject(item.id)
   }
-  for (const item of listTrash()) purgeTrash({ kind: item.kind, id: item.id })
 }
 
 export async function runSmokeM12(): Promise<void> {
@@ -105,15 +101,10 @@ export async function runSmokeM12(): Promise<void> {
       after - opened < 150
     ])
 
-    /* ---------------- 4. 回归：索引队列可安全排空 ---------------- */
-    enqueueChapterIndex(project.id, 1, 0)
-    const drained = await drainIndexQueue()
-    checks.push(['M12-C 索引队列可排空且不抛错', typeof drained === 'number' && drained >= 0])
-
-    /* ---------------- 5. 回归：schema 已含 embedding_queue（v10） ---------------- */
+    /* ---------------- 4. 回归：schema 已含 ui_pref（v11） ---------------- */
     checks.push([
-      `书库 schema 已升到 v${latestSchemaVersion()}（含 embedding_queue）`,
-      latestSchemaVersion() >= 10
+      `书库 schema 已升到 v${latestSchemaVersion()}（含 ui_pref）`,
+      latestSchemaVersion() >= 11
     ])
   } catch (error) {
     checks.push(['自检执行未抛错：' + (error instanceof Error ? error.message : String(error)), false])

@@ -3,9 +3,6 @@ import { saveDraft } from '../db/repositories'
 import { buildMessagesFor } from '../prompts/zh-CN'
 import { buildChapterContext } from './context'
 import { invokeChat } from './invoke'
-import { augmentContext } from '../search/recall'
-import { enqueueChapterIndex } from '../search/index-queue'
-import { recordGenerationRevision } from '../db/revision-repo'
 
 const SOURCE_BY_MODE: Record<GenerationMode, string> = {
   draft: 'write',
@@ -41,12 +38,9 @@ export async function runGeneration(options: RunGenerationOptions): Promise<Chap
     throw new Error('本章还没有正文，无法润色')
   }
 
-  // A3：按细纲召回相关回忆（不可用时返回原上下文，绝不阻断写作）
-  const augmented = await augmentContext(bundle, signal)
-
   const generated = await invokeChat({
     role: 'writer',
-    messages: buildMessagesFor(input.mode, augmented),
+    messages: buildMessagesFor(input.mode, context),
     signal,
     onDelta
   })
@@ -64,13 +58,6 @@ export async function runGeneration(options: RunGenerationOptions): Promise<Chap
     source: SOURCE_BY_MODE[input.mode],
     content
   })
-
-  // A5：记一条修订（润色 / 重写）——续写与首次生成也算版本推进
-  if (input.mode === 'polish') recordGenerationRevision('polish', latestDraft, saved)
-  else if (input.mode === 'rewrite') recordGenerationRevision('rewrite', latestDraft, saved)
-
-  // M12-C：落盘后只入队，真正的 embedding 调用交给后台队列（空闲时执行，不与生成抢资源）
-  enqueueChapterIndex(input.projectId, input.chapterNo, saved.id)
 
   return saved
 }

@@ -8,7 +8,7 @@ import {
   listDrafts,
   listProjects
 } from './db/repositories'
-import { getLatestReview, listCharacters, listMemoryChapters, listThreads } from './db/memory-repo'
+import { listCharacters, listMemoryChapters, listThreads } from './db/memory-repo'
 import { createRun, listSteps, latestRun, updateRun } from './db/pipeline-repo'
 import { getTruthFiles } from './engine/truth'
 import { abortPipeline, runPipeline } from './engine/run'
@@ -18,7 +18,7 @@ import { deleteProvider, listProviders, saveProvider } from './providers/store'
 /**
  * M3 端到端自检：`electron . --smoke-m3`
  * 起一个本地 OpenAI 兼容假端点，覆盖：
- *   向导出细纲 → 连写整本（装配/起草/审计/记忆）→ 真相文件投影
+ *   向导出细纲 → 连写整本（装配/起草/记忆）→ 真相文件投影
  *   → 中途「杀进程式中断」→ 从断点续跑写完全本 → 校验断点复用与记忆幂等。
  * 同时验证 Steer 注入会进入写作提示词。无需任何真实 API Key。
  */
@@ -62,8 +62,6 @@ const MEMORY_JSON = JSON.stringify({
   threadUpdates: [{ title: '古剑认主', type: 'hook', event: 'planted', evidence: '古剑在掌中震颤' }]
 })
 
-const AUDIT_JSON = JSON.stringify({ issues: [] })
-
 const PROSE_PARAGRAPHS = [
   '夜色如墨，山道上一人一剑，林川握紧了那柄古剑。风从谷底卷上来，吹得衣袍猎猎作响。古剑在他掌中轻轻震颤，像是在回应什么。林川停下脚步，侧耳细听山道深处的动静。远处传来一声闷响，像是有什么重物坠地。',
   '他压低身形，沿着碎石小径缓缓靠近。月光破开云层，照见崖边一道模糊的人影。那人背对着他，肩头似乎受了伤。林川握剑的手紧了紧，终究还是走了过去。剑鸣骤起，惊起满林宿鸟。',
@@ -81,7 +79,6 @@ function pickResponse(body: string): string {
   if (body.includes('扩展为一部长篇小说的设定与总大纲')) return OUTLINE_JSON
   if (body.includes('逐章编写细纲')) return BRIEFS_JSON
   if (body.includes('建立记忆快照')) return MEMORY_JSON
-  if (body.includes('一致性审计')) return AUDIT_JSON
   return PROSE
 }
 
@@ -159,7 +156,6 @@ export async function runSmokeM3(): Promise<void> {
     await runPipeline({
       requestId: 'smoke-m3-run-1',
       run: firstRun,
-      useModelAudit: true,
       emit: (event) => events.push(event)
     })
 
@@ -171,12 +167,6 @@ export async function runSmokeM3(): Promise<void> {
     checks.push(['自动写完 6 章正文', drafts.length === TOTAL_CHAPTERS])
     checks.push(['每章都建立了记忆快照', memories.length === TOTAL_CHAPTERS])
     checks.push(['连写过程推送了章节完成事件', events.some((item) => item.type === 'chapter_done')])
-
-    // ---------- 审计报告（13 个确定性维度 + 语义维度） ----------
-    const review = getLatestReview(project.id, 1)
-    checks.push(['第 1 章生成了审计报告', review !== null && review.checks.length >= 13])
-    checks.push(['假模型正文通过了确定性审计（无 error 级问题）', review?.passed === true])
-    checks.push(['审计由 reviewer 模型参与补充语义维度', review?.modelAssisted === true])
 
     // ---------- 记忆投影：角色矩阵 + 伏笔台账 ----------
     const characters = listCharacters(project.id)
@@ -204,7 +194,6 @@ export async function runSmokeM3(): Promise<void> {
     await runPipeline({
       requestId: 'smoke-m3-run-2',
       run: secondRun,
-      useModelAudit: false,
       emit: (event) => {
         if (event.type === 'chapter_done') {
           doneCount += 1
@@ -222,7 +211,7 @@ export async function runSmokeM3(): Promise<void> {
     checks.push(['中断后 cursor 停在断点章', (interrupted?.cursor ?? 0) === 3])
     checks.push([
       '断点前已完成的章节步骤均已落盘（可复用）',
-      stepsAfterInterrupt.filter((step) => step.chapterNo <= 2 && step.ok).length >= 8
+      stepsAfterInterrupt.filter((step) => step.chapterNo <= 2 && step.ok).length >= 6
     ])
 
     // 从断点继续同一个 run：只补写第 3 章及其之后
@@ -231,7 +220,6 @@ export async function runSmokeM3(): Promise<void> {
     await runPipeline({
       requestId: 'smoke-m3-run-2-resume',
       run: resumedRun,
-      useModelAudit: false,
       emit: (event) => resumeEvents.push(event)
     })
 
@@ -259,7 +247,6 @@ export async function runSmokeM3(): Promise<void> {
     await runPipeline({
       requestId: 'smoke-m3-run-3',
       run: updateRun(thirdRun.id, { status: 'running', steerGuidance: '__STEER_MARKER__' }),
-      useModelAudit: false,
       emit: () => undefined
     })
     checks.push(['Steer 要求进入了写作提示词', state.bodies.some((body) => body.includes('__STEER_MARKER__'))])

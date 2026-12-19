@@ -1,8 +1,7 @@
-import type { DraftRevision, GenerationMode } from '@shared/types'
-import StyleAuditPanel from './StyleAuditPanel'
+import type { GenerationMode } from '@shared/types'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../stores/appStore'
-import { BUTTON_GHOST, BUTTON_PRIMARY, confirmDialog, toast } from './ui'
+import { BUTTON_GHOST, BUTTON_PRIMARY, confirmDialog } from './ui'
 
 const MODE_LABEL: Record<GenerationMode, string> = {
   draft: '生成正文',
@@ -29,11 +28,6 @@ export default function DraftPanel() {
   const abortGeneration = useAppStore((s) => s.abortGeneration)
   const saveDraft = useAppStore((s) => s.saveDraft)
   const removeDraft = useAppStore((s) => s.removeDraft)
-  const reloadDrafts = useAppStore((s) => s.reloadDrafts)
-  const auditCurrent = useAppStore((s) => s.auditCurrent)
-  const fixCurrent = useAppStore((s) => s.fixCurrent)
-  const fixResult = useAppStore((s) => s.fixResult)
-  const clearFixResult = useAppStore((s) => s.clearFixResult)
 
   const toggleFocusMode = useAppStore((s) => s.toggleFocusMode)
   /** 专注模式由 store 驱动：Workspace 不再切换到另一棵树，避免正文面板被卸载重建 */
@@ -70,41 +64,6 @@ export default function DraftPanel() {
       : ''
   const content = draftBuffers[bufferKey] ?? serverContent
   const setContent = (value: string): void => setDraftBuffer(bufferKey, value)
-  /** A5：本章修订历史（每次一键修复 / 润色 / 重写都会记一条） */
-  const [revisions, setRevisions] = useState<DraftRevision[]>([])
-
-  useEffect(() => {
-    if (activeProjectId === null) {
-      setRevisions([])
-      return
-    }
-    void window.inkwell.revision.list(activeProjectId, currentChapterNo).then(setRevisions)
-  }, [activeProjectId, currentChapterNo, current?.id, fixResult])
-
-  /** M10：回退到某条修订之前（落新版本，不覆盖历史） */
-  const revertRevision = async (input: {
-    projectId: number
-    chapterNo: number
-    revisionId: number
-  }): Promise<void> => {
-    if (
-      !(await confirmDialog({
-        title: '回退修订',
-        message: '回退会用该修订「修改前」的正文落一个新版本（历史版本都还在）。继续？'
-      }))
-    ) {
-      return
-    }
-    try {
-      await window.inkwell.revision.revert(input)
-      await reloadDrafts()
-      if (activeProjectId !== null) {
-        setRevisions(await window.inkwell.revision.list(activeProjectId, input.chapterNo))
-      }
-    } catch (err) {
-      toast.error('回退失败：' + (err instanceof Error ? err.message : String(err)))
-    }
-  }
 
   useEffect(() => {
     setSelectedVersion(null)
@@ -145,6 +104,20 @@ export default function DraftPanel() {
       version: current.version,
       content
     })
+  }
+
+  const handleRemove = async (): Promise<void> => {
+    if (!current) return
+    if (
+      !(await confirmDialog({
+        title: '删除正文版本',
+        message: `确定删除第 ${current.chapterNo} 章 v${current.version} 的正文？删除后不可恢复。`,
+        variant: 'danger'
+      }))
+    ) {
+      return
+    }
+    await removeDraft(current.id)
   }
 
   /** 切换版本：有未保存修改时先确认，避免静默丢弃 */
@@ -259,22 +232,6 @@ export default function DraftPanel() {
         >
           {MODE_LABEL.polish}
         </button>
-        <button
-          type="button"
-          disabled={!latestHasContent || generating !== null}
-          onClick={() => void auditCurrent()}
-          className={BUTTON_GHOST}
-        >
-          审稿
-        </button>
-        <button
-          type="button"
-          disabled={!latestHasContent || generating !== null}
-          onClick={() => void fixCurrent(true)}
-          className={BUTTON_GHOST}
-        >
-          一键修复
-        </button>
         <button type="button" onClick={() => toggleFocusMode()} className={BUTTON_GHOST}>
           专注
         </button>
@@ -325,27 +282,6 @@ export default function DraftPanel() {
         </div>
       )}
 
-      {fixResult && !fixResult.noop && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-800">
-          <span className="font-medium">一键修复结果</span>
-          <span>规则变更 {fixResult.styleChanges.length} 条</span>
-          {fixResult.modelUsed && <span>· 含模型定点修复</span>}
-          {fixResult.auditBefore && fixResult.auditAfter && (
-            <span>
-              · 评分 {fixResult.auditBefore.score} → {fixResult.auditAfter.score}
-            </span>
-          )}
-          {fixResult.styleChanges.length > 0 && (
-            <span className="text-emerald-700">
-              · {[...new Set(fixResult.styleChanges.map((change) => change.rule))].join('、')}
-            </span>
-          )}
-          <button type="button" onClick={clearFixResult} className="ml-auto text-emerald-600 hover:underline">
-            关闭
-          </button>
-        </div>
-      )}
-
       {isStreamingHere ? (
         <div
           ref={streamRef}
@@ -381,87 +317,15 @@ export default function DraftPanel() {
           </button>
           <button
             type="button"
-            onClick={() => void removeDraft(current.id)}
+            onClick={() => void handleRemove()}
             className={`${BUTTON_GHOST} hover:bg-red-50 hover:text-red-600`}
           >
-            移入回收站
+            删除
           </button>
           <span className="text-xs text-stone-400">
             v{current.version} · 来源 {current.source} · {dirty ? '有未保存修改' : '已保存'}
           </span>
         </div>
-      )}
-
-      {current && !isStreamingHere && (
-        <StyleAuditPanel
-          projectId={current.projectId}
-          chapterNo={currentChapterNo}
-          hasContent={latestHasContent}
-        />
-      )}
-
-      {revisions.length > 0 && (
-        <details className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-500">
-          <summary className="cursor-pointer select-none">修订历史（{revisions.length} 条）</summary>
-          <ul className="mt-2 space-y-2">
-            {revisions.slice(0, 8).map((item) => (
-              <li key={item.id} className="rounded border border-stone-200 bg-white px-2 py-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="shrink-0 text-stone-400">#{item.idx}</span>
-                  <span className="shrink-0 text-stone-500">{item.type}</span>
-                  <span className="min-w-0 flex-1 truncate text-stone-600">{item.userPrompt || '—'}</span>
-                  <span className="shrink-0 text-stone-400">{item.wordCount} 字</span>
-                  <span className="shrink-0 text-stone-400">{new Date(item.createdAt).toLocaleString('zh-CN')}</span>
-                  {item.reverted ? (
-                    <span className="shrink-0 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-500">已回退</span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => void revertRevision({ projectId: item.projectId, chapterNo: item.chapterNo, revisionId: item.id })}
-                      className="shrink-0 text-stone-400 hover:text-amber-700"
-                    >
-                      回退到修改前
-                    </button>
-                  )}
-                </div>
-                {(item.beforeExcerpt || item.afterExcerpt) && (
-                  <details className="mt-1">
-                    <summary className="cursor-pointer select-none text-stone-400">改前 / 改后</summary>
-                    <div className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <div className="rounded bg-red-50/60 p-2 text-[11px] whitespace-pre-wrap text-stone-600">
-                        <p className="mb-1 text-[10px] text-red-600">改前</p>
-                        {item.beforeExcerpt || '（无）'}
-                      </div>
-                      <div className="rounded bg-emerald-50/60 p-2 text-[11px] whitespace-pre-wrap text-stone-600">
-                        <p className="mb-1 text-[10px] text-emerald-700">改后</p>
-                        {item.afterExcerpt || '（无）'}
-                      </div>
-                    </div>
-                    {item.diff.length > 0 && (
-                      <div className="mt-1 max-h-40 overflow-y-auto rounded bg-stone-50 p-2 text-[11px]">
-                        {item.diff.slice(0, 200).map((line, index) => (
-                          <p
-                            key={index}
-                            className={
-                              line.type === 'add'
-                                ? 'text-emerald-700'
-                                : line.type === 'del'
-                                  ? 'text-red-600 line-through'
-                                  : 'text-stone-500'
-                            }
-                          >
-                            {line.type === 'add' ? '＋ ' : line.type === 'del' ? '－ ' : '　 '}
-                            {line.text.slice(0, 120)}
-                          </p>
-                        ))}
-                      </div>
-                    )}
-                  </details>
-                )}
-              </li>
-            ))}
-          </ul>
-        </details>
       )}
     </div>
   )

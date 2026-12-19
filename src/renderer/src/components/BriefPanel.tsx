@@ -1,7 +1,7 @@
 import type { ChapterBrief } from '@shared/types'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAppStore } from '../stores/appStore'
-import { BUTTON_GHOST, BUTTON_PRIMARY, INPUT_CLASS, Labeled } from './ui'
+import { BUTTON_GHOST, BUTTON_PRIMARY, INPUT_CLASS, Labeled, confirmDialog } from './ui'
 
 interface BriefForm {
   chapterNo: number
@@ -251,10 +251,20 @@ export default function BriefPanel() {
             <>
               <button
                 type="button"
-                onClick={() => void removeBrief(brief.id)}
+                onClick={async () => {
+                  if (
+                    await confirmDialog({
+                      title: '删除细纲',
+                      message: `确定删除第 ${brief.chapterNo} 章的细纲？删除后不可恢复。`,
+                      variant: 'danger'
+                    })
+                  ) {
+                    await removeBrief(brief.id)
+                  }
+                }}
                 className={`${BUTTON_GHOST} hover:bg-red-50 hover:text-red-600`}
               >
-                移入回收站
+                删除
               </button>
               <span className="text-xs text-stone-400">
                 已保存第 {brief.chapterNo} 章 · 下一章「{chapterTitle(brief.chapterNo + 1)}」

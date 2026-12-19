@@ -16,31 +16,20 @@ import type {
   WizardEvent,
   WizardProgress,
   BriefExpandInput,
-  BridgeTaskExport,
   LlmRoleName,
   RoleRoute,
   RoleRouteSaveInput,
   UsageSummary,
-  AuditReport,
   ExportFormat,
   ExportResult,
-  FixResult,
   PipelineEvent,
   PipelineRun,
-  TruthFiles,
-  LibraryBootstrap,
-  BriefFieldKey,
-  ImportEvent,
-  ImportSession,
-  ImportUpdateItemInput,
-  ImportUpdateItemsInput,
-  StatSummary,
-  StatSetGoalInput
+  TruthFiles
 } from '@shared/types'
 import { create } from 'zustand'
 import { HABIT_RECENT_MAX, readHabits } from '../habits'
 
-export type View = 'bookshelf' | 'workspace' | 'settings' | 'library'
+export type View = 'bookshelf' | 'workspace' | 'settings'
 
 export type Theme = 'light' | 'dark'
 
@@ -68,12 +57,6 @@ interface PipelineState {
   requestId: string
   run: PipelineRun | null
   message: string
-}
-
-/** M6：可撤销操作（删除即移入回收站，5 秒内可撤销） */
-interface UndoState {
-  message: string
-  run: () => Promise<void>
 }
 
 interface AppState {
@@ -110,26 +93,12 @@ interface AppState {
   lastRun: PipelineRun | null
   /** M3：七个真相文件 */
   truth: TruthFiles | null
-  /** M3：当前章最新审计报告 */
-  audit: AuditReport | null
-  /** M4：最近一次一键修复结果 */
-  fixResult: FixResult | null
   /** M4：最近一次导出结果 */
   exportResult: ExportResult | null
   /** M5：深浅主题 */
   theme: Theme
   /** M5：专注模式（隐藏所有 chrome，只留正文） */
   focusMode: boolean
-
-  /** M6：书库启动态（活动库 / 全部库 / 是否需要引导迁移） */
-  bootstrap: LibraryBootstrap | null
-  /** M6：迁移向导是否打开 */
-  migrationOpen: boolean
-  /** M6：可撤销提示（5 秒） */
-  undo: UndoState | null
-
-  /** M8：写作统计（今日进度 / 目标 / 连续达标天数） */
-  stat: StatSummary | null
 
   setTheme: (theme: Theme) => void
   toggleTheme: () => void
@@ -143,8 +112,6 @@ interface AppState {
   loadProjects: () => Promise<void>
   createProject: (input: ProjectCreateInput & { style?: string }) => Promise<void>
   removeProject: (id: number) => Promise<void>
-  /** M5：导入 Vela 工程并直接打开 */
-  importVelaProject: () => Promise<void>
   openProject: (id: number) => Promise<void>
   backToBookshelf: () => void
   updateProject: (input: ProjectUpdateInput) => Promise<void>
@@ -172,9 +139,6 @@ interface AppState {
   saveRoute: (input: RoleRouteSaveInput) => Promise<void>
   removeRoute: (role: LlmRoleName) => Promise<void>
   loadUsage: () => Promise<void>
-  exportTask: (projectId: number, chapterNo: number) => Promise<BridgeTaskExport | null>
-  /** 任务单桥：把外部 Agent 产出的文本存为本章新版本 */
-  importDraft: (projectId: number, chapterNo: number, text: string, source?: string) => Promise<ChapterDraft | null>
 
   generate: (mode: GenerationMode) => Promise<void>
   abortGeneration: () => Promise<void>
@@ -199,58 +163,12 @@ interface AppState {
   loadLastRun: () => Promise<void>
 
   loadTruthFiles: () => Promise<void>
-  loadLatestAudit: (chapterNo: number) => Promise<void>
   rebuildMemory: () => Promise<void>
 
-  /* ----------------------------- M4：审稿 / 修复 / 导出 ----------------------------- */
-  auditCurrent: () => Promise<void>
-  fixCurrent: (useModel?: boolean) => Promise<void>
-  clearFixResult: () => void
+  /* ----------------------------- M4：导出 ----------------------------- */
   runExport: (formats: ExportFormat[]) => Promise<void>
   openExportDir: (path: string) => Promise<void>
   clearExportResult: () => void
-
-  /* ----------------------------- M7：内容导入 ----------------------------- */
-  /** 当前导入会话（非空时展示差异预览页） */
-  importSession: ImportSession | null
-  /** 解析中的进度文案 */
-  importProgress: string | null
-  /** 从文件路径 / 粘贴文本发起解析并打开差异预览 */
-  openImportReview: (input: {
-    path?: string
-    text?: string
-    kind?: string
-    projectId?: number
-    useLlm?: boolean
-  }) => Promise<ImportSession | null>
-  /** 改单条 action / enabled */
-  updateImportItem: (input: ImportUpdateItemInput) => Promise<void>
-  /** 批量改多条（全选 / 只选新建等） */
-  updateImportItems: (input: ImportUpdateItemsInput) => Promise<void>
-  /** 重跑体检 */
-  revalidateImport: (requiredFields?: BriefFieldKey[]) => Promise<void>
-  /** 仅导入选中项 */
-  commitImport: () => Promise<boolean>
-  cancelImport: () => Promise<void>
-  closeImportReview: () => void
-  handleImportEvent: (event: ImportEvent) => void
-  /** 拖拽落点路由（按扩展开与页面位置分流） */
-  dropImport: (path: string, target: string) => Promise<void>
-  /** 书架空白区：新建项目（预填标题）后进入导入预览（文件或粘贴文本） */
-  createProjectFromImport: (input: { path?: string; text?: string }) => Promise<void>
-  /** 「正文」Tab：作为当前章草稿新版本导入 */
-  importDraftFromPath: (path: string) => Promise<void>
-
-  /* ----------------------------- M6：书库与撤销 ----------------------------- */
-  loadBootstrap: () => Promise<void>
-  openMigration: () => void
-  closeMigration: () => void
-  dismissUndo: () => void
-  runUndo: () => Promise<void>
-
-  /* ----------------------------- M8：写作统计 ----------------------------- */
-  loadStat: () => Promise<void>
-  saveGoal: (input: StatSetGoalInput) => Promise<void>
 
   /* ----------------------------- M13：UI 偏好与习惯画像 ----------------------------- */
   /** 来自 ui_pref 表的键值偏好（布局记忆 / 命令使用计数 / 工具栏 pin） */
@@ -260,7 +178,7 @@ interface AppState {
   loadPrefs: () => Promise<void>
   /** 乐观更新 + 后台落库；失败不打断界面（偏好丢了也只是回到默认布局） */
   setPref: (key: string, value: string) => void
-  /** 记录一次命令使用（命令面板按「频次 × 最近」动态排序） */
+  /** 记录一次命令使用（工具栏按「频次 × 最近」动态排序） */
   recordCommandUse: (id: string) => void
   /** 重置习惯画像与布局记忆（设置页「重置」入口） */
   resetPrefs: () => Promise<void>
@@ -282,7 +200,7 @@ async function guard<T>(set: (partial: Partial<AppState>) => void, fn: () => Pro
 /**
  * 与 guard 同类，但用于返回 void 的写操作：
  * 返回 boolean 而不是 T | undefined，避免「成功也是 undefined」无法区分成败，
- * 从而防止删除失败却弹出「已移入回收站」的错误提示。
+ * 从而防止删除失败却弹出成功提示。
  */
 async function guardOk(
   set: (partial: Partial<AppState>) => void,
@@ -328,17 +246,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   pipelineNotice: null,
   lastRun: null,
   truth: null,
-  audit: null,
-  fixResult: null,
   exportResult: null,
   theme: initialTheme(),
   focusMode: false,
-  bootstrap: null,
-  migrationOpen: false,
-  undo: null,
-  importSession: null,
-  importProgress: null,
-  stat: null,
   prefs: {},
   prefsLoaded: false,
 
@@ -383,25 +293,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!ok) return
     if (get().activeProjectId === id) set({ activeProjectId: null, briefs: [], drafts: [] })
     await get().loadProjects()
-    if (target) {
-      set({
-        undo: {
-          message: `已把「${target.name}」移入回收站`,
-          run: async () => {
-            await window.inkwell.trash.restore({ kind: 'project', id })
-            await get().loadProjects()
-          }
-        }
-      })
-    }
-  },
-
-  importVelaProject: async () => {
-    const summary = await guard(set, () => window.inkwell.project.importVela())
-    if (!summary) return
-    await get().loadProjects()
-    await get().openProject(summary.project.id)
-    set({ notice: `已导入「${summary.project.name}」：细纲 ${summary.briefs} 章 · 正文 ${summary.drafts} 章` })
+    if (target) set({ notice: `已删除项目「${target.name}」` })
   },
 
   openProject: async (id) => {
@@ -414,14 +306,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       wizardNotice: null,
       pipelineNotice: null,
       truth: null,
-      audit: null,
-      fixResult: null,
       exportResult: null
     })
     await Promise.all([get().reloadBriefs(), get().reloadDrafts()])
     void get().loadLastRun()
     void get().loadTruthFiles()
-    void get().loadLatestAudit(1)
   },
 
   backToBookshelf: () => set({ view: 'bookshelf', streamText: '', notice: null }),
@@ -444,21 +333,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!ok) return
     await get().reloadBriefs()
     await get().reloadDrafts()
-    if (target) {
-      set({
-        undo: {
-          message: `已把第 ${target.chapterNo} 章移入回收站`,
-          run: async () => {
-            const result = await window.inkwell.trash.restore({ kind: 'chapter', id })
-            await get().reloadBriefs()
-            await get().reloadDrafts()
-            if (result.chapterNo && result.chapterNo !== target.chapterNo) {
-              set({ notice: `原章节号已被占用，已恢复到第 ${result.chapterNo} 章` })
-            }
-          }
-        }
-      })
-    }
+    if (target) set({ notice: `已删除第 ${target.chapterNo} 章细纲` })
   },
 
   expandBrief: async (input) => {
@@ -489,43 +364,13 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   removeDraft: async (id) => {
     const target = get().drafts.find((item) => item.id === id)
-    // R10：撤销需要正文，删除前先把它取回来（摘要里没有 content）
-    const snapshot =
-      target && get().activeProjectId !== null
-        ? await window.inkwell.draft.content({
-            projectId: target.projectId,
-            chapterNo: target.chapterNo,
-            version: target.version
-          })
-        : null
     const ok = await guardOk(set, () => window.inkwell.draft.remove(id))
     if (!ok) return
     await get().reloadDrafts()
-    if (target && snapshot) {
-      set({
-        undo: {
-          message: `已把第 ${target.chapterNo} 章 v${target.version} 移入回收站`,
-          run: async () => {
-            // 软删除行不占用唯一索引，按原版本号重建即可
-            await window.inkwell.draft.save({
-              projectId: snapshot.projectId,
-              chapterNo: snapshot.chapterNo,
-              version: snapshot.version,
-              status: snapshot.status,
-              source: snapshot.source,
-              content: snapshot.content
-            })
-            await get().reloadDrafts()
-          }
-        }
-      })
-    }
+    if (target) set({ notice: `已删除第 ${target.chapterNo} 章 v${target.version}` })
   },
 
-  setCurrentChapter: (chapterNo) => {
-    set({ currentChapterNo: chapterNo, fixResult: null })
-    void get().loadLatestAudit(chapterNo)
-  },
+  setCurrentChapter: (chapterNo) => set({ currentChapterNo: chapterNo }),
 
   reloadBriefs: async () => {
     const projectId = get().activeProjectId
@@ -595,29 +440,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   loadUsage: async () => {
     const summary = await guard(set, () => window.inkwell.usage.summary())
     if (summary) set({ usage: summary })
-  },
-
-  exportTask: async (projectId, chapterNo) => {
-    const result = await guard(set, () => window.inkwell.bridge.exportTask(projectId, chapterNo))
-    return result ?? null
-  },
-
-  importDraft: async (projectId, chapterNo, text, source) => {
-    const saved = await guard(set, async () => {
-      const drafts = await window.inkwell.draft.list(projectId)
-      const versions = drafts.filter((item) => item.chapterNo === chapterNo)
-      const nextVersion = (versions[0]?.version ?? 0) + 1
-      return window.inkwell.draft.save({
-        projectId,
-        chapterNo,
-        version: nextVersion,
-        status: 'draft',
-        source: source ?? 'write',
-        content: text
-      })
-    })
-    if (saved) await get().reloadDrafts()
-    return saved ?? null
   },
 
   generate: async (mode) => {
@@ -807,7 +629,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       })
       void get().reloadDrafts()
       void get().loadTruthFiles()
-      void get().loadLatestAudit(event.chapterNo)
       return
     }
 
@@ -852,16 +673,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (truth) set({ truth })
   },
 
-  loadLatestAudit: async (chapterNo) => {
-    const projectId = get().activeProjectId
-    if (projectId === null) {
-      set({ audit: null })
-      return
-    }
-    const report = await guard(set, () => window.inkwell.memory.latestAudit(projectId, chapterNo))
-    set({ audit: report ?? null })
-  },
-
   rebuildMemory: async () => {
     const projectId = get().activeProjectId
     if (projectId === null) return
@@ -872,41 +683,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  /* ----------------------------- M4：审稿 / 修复 / 导出 ----------------------------- */
-
-  auditCurrent: async () => {
-    const { activeProjectId, currentChapterNo } = get()
-    if (activeProjectId === null) return
-    const report = await guard(set, () => window.inkwell.draft.audit(activeProjectId, currentChapterNo))
-    if (!report) return
-    set({
-      audit: report,
-      fixResult: null,
-      notice: `审稿完成：${report.passed ? '整体通过' : '存在 error 级问题'}（评分 ${report.score}）`
-    })
-  },
-
-  fixCurrent: async (useModel) => {
-    const { activeProjectId, currentChapterNo } = get()
-    if (activeProjectId === null) return
-    const result = await guard(set, () =>
-      window.inkwell.draft.fix({ projectId: activeProjectId, chapterNo: currentChapterNo, useModel: useModel ?? true })
-    )
-    if (!result) return
-
-    set({
-      fixResult: result,
-      audit: result.auditAfter ?? get().audit,
-      notice: result.noop
-        ? '没有需要修复的问题'
-        : `已修复并保存为 v${result.draft.version}（规则变更 ${result.styleChanges.length} 条${
-            result.modelUsed ? ' + 模型定点修复' : ''
-          }）`
-    })
-    await get().reloadDrafts()
-  },
-
-  clearFixResult: () => set({ fixResult: null }),
+  /* ----------------------------- M4：导出 ----------------------------- */
 
   runExport: async (formats) => {
     const projectId = get().activeProjectId
@@ -920,149 +697,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   clearExportResult: () => set({ exportResult: null }),
-
-  /* ----------------------------- M7：内容导入 ----------------------------- */
-
-  openImportReview: async (input) => {
-    const session = await guard(set, () => window.inkwell.import.analyze(input))
-    if (!session) return null
-    set({ importSession: session, importProgress: null })
-    return session
-  },
-
-  updateImportItem: async (input) => {
-    const session = await guard(set, () => window.inkwell.import.updateItem(input))
-    if (session) set({ importSession: session })
-  },
-
-  updateImportItems: async (input) => {
-    // 一次 IPC 往返改完：逐条往返在几百章时会让界面长时间「按不动」
-    const session = await guard(set, () => window.inkwell.import.updateItems(input))
-    if (session) set({ importSession: session })
-  },
-
-  revalidateImport: async (requiredFields) => {
-    const current = get().importSession
-    if (!current) return
-    const session = await guard(set, () =>
-      window.inkwell.import.validate({ sessionId: current.id, requiredFields })
-    )
-    if (session) set({ importSession: session })
-  },
-
-  commitImport: async () => {
-    const current = get().importSession
-    if (!current) return false
-    if (current.projectId === null) {
-      set({ error: '请选择目标项目后再导入' })
-      return false
-    }
-    const result = await guard(set, () => window.inkwell.import.commit(current.id))
-    if (!result) return false
-    set({ importSession: null, importProgress: null })
-    await get().reloadBriefs()
-    await get().loadProjects()
-    set({ notice: `已仅导入选中项，共写入 ${result.committed} 章细纲` })
-    return true
-  },
-
-  cancelImport: async () => {
-    const current = get().importSession
-    if (!current) return
-    await guard(set, () => window.inkwell.import.cancel(current.id))
-    set({ importSession: null, importProgress: null })
-  },
-
-  closeImportReview: () => set({ importSession: null, importProgress: null }),
-
-  handleImportEvent: (event) => {
-    if (event.type === 'progress') set({ importProgress: event.progress.message })
-  },
-
-  dropImport: async (path, target) => {
-    const ext = path.toLowerCase().split('.').pop() ?? ''
-    if (['vela', 'db', 'sqlite', 'sqlite3'].includes(ext)) {
-      set({ notice: 'Vela 工程 / 数据库请使用「导入 Vela 项目」或书库挂载' })
-      return
-    }
-    if (target.startsWith('project-card:')) {
-      const id = Number(target.slice('project-card:'.length))
-      await get().openImportReview({ path, projectId: Number.isFinite(id) ? id : undefined })
-      return
-    }
-    if (target === 'outline') {
-      await get().openImportReview({ path, projectId: get().activeProjectId ?? undefined })
-      return
-    }
-    if (target === 'draft') {
-      await get().importDraftFromPath(path)
-      return
-    }
-    if (target === 'cover') {
-      set({ notice: '暂不支持拖入图片设置封面' })
-      return
-    }
-    // 书架空白区：新建项目（预填标题）后进入大纲分层解析
-    await get().createProjectFromImport({ path })
-  },
-
-  createProjectFromImport: async (input) => {
-    const preview = await guard(set, () => window.inkwell.import.analyze(input))
-    if (!preview) return
-    const firstChapter = preview.tree.volumes.flatMap((volume) => volume.chapters)[0]
-    const baseName = input.path?.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '') ?? '粘贴导入的项目'
-    const name = (firstChapter?.title || baseName).slice(0, 60)
-    const created = await guard(set, () => window.inkwell.project.create({ name }))
-    if (!created) return
-    // 关掉无项目会话，重新按新项目解析（差异预览需要 projectId）
-    set({ importSession: null })
-    await get().openProject(created.id)
-    await get().openImportReview({ ...input, projectId: created.id })
-  },
-
-  importDraftFromPath: async (path) => {
-    const projectId = get().activeProjectId
-    if (projectId === null) return
-    const session = await guard(set, () => window.inkwell.import.analyze({ path, projectId }))
-    if (!session) return
-    const chapterNo = get().currentChapterNo
-    await get().importDraft(projectId, chapterNo, session.rawText ?? '', 'import')
-    set({ notice: `已把文件内容作为第 ${chapterNo} 章草稿新版本导入` })
-  },
-
-  /* ----------------------------- M6：书库与撤销 ----------------------------- */
-
-  loadBootstrap: async () => {
-    const bootstrap = await guard(set, () => window.inkwell.library.bootstrap())
-    if (!bootstrap) return
-    set({ bootstrap })
-    // 检测到 userData 旧库且未引导过 → 首次启动自动弹出迁移向导
-    if (bootstrap.pendingMigration) set({ migrationOpen: true })
-  },
-
-  openMigration: () => set({ migrationOpen: true }),
-  closeMigration: () => set({ migrationOpen: false }),
-
-  dismissUndo: () => set({ undo: null }),
-
-  runUndo: async () => {
-    const undo = get().undo
-    if (!undo) return
-    set({ undo: null })
-    await guard(set, undo.run)
-  },
-
-  /* ----------------------------- M8：写作统计 ----------------------------- */
-
-  loadStat: async () => {
-    const summary = await guard(set, () => window.inkwell.stat.summary())
-    if (summary) set({ stat: summary })
-  },
-
-  saveGoal: async (input) => {
-    const summary = await guard(set, () => window.inkwell.stat.setGoal(input))
-    if (summary) set({ stat: summary })
-  },
 
   /* ----------------------------- M13：UI 偏好与习惯画像 ----------------------------- */
 

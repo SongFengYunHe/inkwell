@@ -101,7 +101,7 @@ export default function PipelineBar() {
         ) : (
           <>
             <span className="text-xs text-stone-400">
-              已填细纲 {briefedChapters} 章 · 计划 {project.totalChapters} 章
+              已填细纲 {briefedChapters} 章 · 计划 {project.totalChapters} 章 · 步骤：装配 → 起草 → 记忆
             </span>
             <label className="flex items-center gap-1 text-xs text-stone-500">
               <input

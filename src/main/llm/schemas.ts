@@ -33,24 +33,7 @@ export function normalizeBriefBatch(raw: unknown): BriefDraft[] {
   return Array.isArray(parsed) ? parsed : parsed.briefs
 }
 
-/* ============================ M3：审计与记忆回写 ============================ */
-
-/** 模型补充的语义审计问题（宁缺毋滥，允许为空数组） */
-export const auditIssuesSchema = z.object({
-  issues: z
-    .array(
-      z.object({
-        dimension: z.string().min(1).max(60),
-        severity: z.enum(['info', 'warn', 'error']).default('warn'),
-        detail: z.string().min(1).max(500),
-        evidence: z.string().max(200).default('')
-      })
-    )
-    .max(30)
-    .default([])
-})
-
-export type AuditIssues = z.infer<typeof auditIssuesSchema>
+/* ============================ M3：记忆回写 ============================ */
 
 /** 章节记忆快照抽取结果 */
 export const memoryDraftSchema = z.object({
@@ -90,22 +73,3 @@ export const memoryDraftSchema = z.object({
 })
 
 export type MemoryDraft = z.infer<typeof memoryDraftSchema>
-
-/* ============================ A2：文风仿写画像 ============================ */
-
-/** 文风画像（模型输出；字段全部有默认值，容忍模型少给） */
-export const styleProfileDraftSchema = z.object({
-  summary: z.string().max(500).default(''),
-  tone: z.string().max(500).default(''),
-  pov: z.string().max(500).default(''),
-  sentence: z.string().max(1_000).default(''),
-  diction: z.string().max(1_000).default(''),
-  dialogue: z.string().max(1_000).default(''),
-  imagery: z.string().max(1_000).default(''),
-  pacing: z.string().max(1_000).default(''),
-  taboos: z.array(z.string().max(200)).max(12).default([]),
-  keywords: z.array(z.string().max(80)).max(40).default([]),
-  samples: z.array(z.string().max(300)).max(6).default([])
-})
-
-export type StyleProfileDraft = z.infer<typeof styleProfileDraftSchema>

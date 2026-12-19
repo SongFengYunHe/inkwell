@@ -12,7 +12,7 @@ import type { ChapterBrief, ChapterDraftSummary, Project } from '@shared/types'
  */
 
 export type WorkspaceTabKey = 'brief' | 'outline' | 'draft' | 'memory'
-export type DockPanelId = 'memory' | 'audit'
+export type DockPanelId = 'memory'
 export type PresetKey = 'focus' | 'compare' | 'research' | 'custom'
 
 export interface WorkspaceLayout {
@@ -23,7 +23,7 @@ export interface WorkspaceLayout {
   navSide: 'left' | 'right'
   navCollapsed: boolean
   navWidth: number
-  /** 右侧辅助 Dock（记忆 / 本章审计）与顺序 */
+  /** 右侧辅助 Dock（记忆）与顺序 */
   right: DockPanelId[]
   rightCollapsed: boolean
   rightWidth: number
@@ -42,8 +42,7 @@ export const TAB_LABEL: Record<WorkspaceTabKey, string> = {
 }
 
 export const DOCK_LABEL: Record<DockPanelId, string> = {
-  memory: '记忆',
-  audit: '本章审计'
+  memory: '记忆'
 }
 
 const NAV_WIDTH_MIN = 160
@@ -79,13 +78,14 @@ export const PRESETS: Record<
     apply: { activeTab: 'draft', right: [], rightCollapsed: true, activeRight: null, navWidth: 200, navCollapsed: false }
   },
   compare: {
-    label: '对照修订',
-    hint: '正文 + 右侧本章审计同屏对照',
+    label: '对照写作',
+    hint: '正文 + 右侧记忆同屏对照',
     apply: {
       activeTab: 'draft',
-      right: ['audit'],
+      tabs: ['brief', 'outline', 'draft'],
+      right: ['memory'],
       rightCollapsed: false,
-      activeRight: 'audit',
+      activeRight: 'memory',
       rightWidth: 460,
       navWidth: 240
     }
@@ -212,10 +212,9 @@ export function inferStage(input: {
     }
   }
   return {
-    stage: 'review',
-    label: '审校',
-    hint: '正文已齐，建议逐章审校并一键修复',
-    suggestTab: 'draft',
-    suggestRight: ['audit']
+    stage: 'export',
+    label: '成书',
+    hint: '正文已齐，可导出成书',
+    suggestTab: 'draft'
   }
 }

@@ -1,14 +1,7 @@
-import type { AuditCheck } from '@shared/types'
 import { useEffect, type ReactNode } from 'react'
 import { useAppStore } from '../stores/appStore'
 import CharacterPanel from './CharacterPanel'
 import { BUTTON_GHOST } from './ui'
-
-const SEVERITY_STYLE: Record<AuditCheck['severity'], string> = {
-  info: 'text-stone-400',
-  warn: 'text-amber-600',
-  error: 'text-red-600'
-}
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -22,20 +15,16 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   )
 }
 
-/** 记忆面板：七个真相文件 + 章节审计报告（计划书 §7.2 / §7.3） */
+/** 记忆面板：七个真相文件（计划书 §7.2） */
 export default function MemoryPanel() {
   const truth = useAppStore((s) => s.truth)
-  const audit = useAppStore((s) => s.audit)
-  const currentChapterNo = useAppStore((s) => s.currentChapterNo)
   const loading = useAppStore((s) => s.loading)
   const loadTruthFiles = useAppStore((s) => s.loadTruthFiles)
-  const loadLatestAudit = useAppStore((s) => s.loadLatestAudit)
   const rebuildMemory = useAppStore((s) => s.rebuildMemory)
 
   useEffect(() => {
     void loadTruthFiles()
-    void loadLatestAudit(currentChapterNo)
-  }, [loadTruthFiles, loadLatestAudit, currentChapterNo])
+  }, [loadTruthFiles])
 
   if (!truth) {
     return <div className="text-sm text-stone-400">正在读取记忆…</div>
@@ -151,35 +140,6 @@ export default function MemoryPanel() {
               </li>
             ))}
           </ol>
-        )}
-      </Section>
-
-      <Section title={`第 ${currentChapterNo} 章 · 一致性审计`} hint={audit ? `score ${audit.score}` : '暂无报告'}>
-        {!audit ? (
-          <p className="text-xs text-stone-400">本章还没有审计报告，生成后自动产生</p>
-        ) : (
-          <ul className="space-y-1 text-sm">
-            <li className="text-xs text-stone-400">
-              共 {audit.checks.length} 项 · {audit.passed ? '整体通过' : '存在 error 级问题'}
-              {audit.modelAssisted ? ' · 含模型语义审计' : ''}
-            </li>
-            {audit.checks.map((check, index) => (
-              <li key={`${check.dimension}-${index}`} className="flex items-start gap-2">
-                <span className={check.passed ? 'text-emerald-500' : SEVERITY_STYLE[check.severity]}>
-                  {check.passed ? '✓' : '✗'}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="text-stone-700">{check.dimension}</span>
-                  {check.paragraph !== undefined && (
-                    <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-500">
-                      第 {check.paragraph + 1} 段
-                    </span>
-                  )}
-                  <span className="ml-2 text-xs text-stone-400">{check.detail}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
         )}
       </Section>
     </div>

@@ -36,7 +36,6 @@ const EXE = join(UNPACKED_DIR, 'Inkwell.exe')
 /** 运行时必需的 asar 内文件（少一个就可能在真实启动时崩，而不只是某个功能不可用） */
 const WHITELIST = [
   '/out/main/index.js',
-  '/out/main/mcp.js',
   '/out/preload/index.js',
   '/out/renderer/index.html',
   '/node_modules/drizzle-orm/sql/sql.js',
