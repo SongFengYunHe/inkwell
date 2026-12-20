@@ -280,7 +280,7 @@ export default function Workspace() {
             <IconExport className="h-3.5 w-3.5" />
             导出
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => setView('settings')}>
+          <Button size="sm" variant="secondary" onClick={() => setView('model')}>
             <IconModel className="h-3.5 w-3.5" />
             模型
           </Button>
@@ -299,7 +299,7 @@ export default function Workspace() {
           <span className="min-w-0 truncate">尚未配置模型，配置后即可生成正文与细纲</span>
           <button
             type="button"
-            onClick={() => setView('settings')}
+            onClick={() => setView('model')}
             className="ml-auto shrink-0 font-medium text-ink-primary hover:underline"
           >
             去配置 →

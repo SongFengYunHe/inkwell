@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Bookshelf from './pages/Bookshelf'
+import Model from './pages/Model'
 import Settings from './pages/Settings'
 import Workspace from './pages/Workspace'
 import ShortcutHelp from './components/ShortcutHelp'
@@ -112,6 +113,8 @@ export default function App() {
   const page =
     view === 'settings' ? (
       <Settings />
+    ) : view === 'model' ? (
+      <Model />
     ) : view === 'workspace' && activeProjectId !== null ? (
       <Workspace />
     ) : (

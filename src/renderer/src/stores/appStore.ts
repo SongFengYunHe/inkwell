@@ -28,7 +28,7 @@ import type {
 } from '@shared/types'
 import { create } from 'zustand'
 
-export type View = 'bookshelf' | 'workspace' | 'settings'
+export type View = 'bookshelf' | 'workspace' | 'model' | 'settings'
 
 export type Theme = 'light' | 'dark'
 
@@ -105,7 +105,8 @@ interface AppState {
   clearNotice: () => void
 
   loadProjects: () => Promise<void>
-  createProject: (input: ProjectCreateInput & { style?: string }) => Promise<void>
+  /** M18：generate=false 时即使填了一句话灵感也不自动启动 AI 向导 */
+  createProject: (input: ProjectCreateInput & { style?: string; generate?: boolean }) => Promise<void>
   removeProject: (id: number) => Promise<void>
   openProject: (id: number) => Promise<void>
   backToBookshelf: () => void
@@ -268,7 +269,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   createProject: async (input) => {
-    const { style, ...create } = input
+    const { style, generate, ...create } = input
     const created = await guard(set, () => window.inkwell.project.create(create))
     if (!created) return
     if (style?.trim()) {
@@ -277,8 +278,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     set({ projects: [created, ...get().projects] })
     await get().openProject(created.id)
-    // 填了灵感就立刻让 AI 出设定、大纲与细纲（计划书 §8.1）
-    if (created.premise.trim()) await get().startWizard(created.id)
+    // 填了灵感且未取消勾选时，立刻让 AI 出设定、大纲与细纲（计划书 §8.1）
+    if (created.premise.trim() && generate !== false) await get().startWizard(created.id)
   },
 
   removeProject: async (id) => {

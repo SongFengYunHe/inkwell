@@ -1,7 +1,7 @@
 import type { ExportFormat } from '@shared/types'
 import { useState } from 'react'
 import { useAppStore } from '../stores/appStore'
-import { BUTTON_GHOST, BUTTON_PRIMARY, Modal } from './ui'
+import { Button, Modal } from './ui'
 
 const FORMATS: Array<{ key: ExportFormat; label: string; hint: string }> = [
   { key: 'txt', label: 'TXT', hint: '纯文本，兼容一切阅读器' },
@@ -65,14 +65,14 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="mt-4 flex items-center gap-3">
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          loading={loading}
           disabled={loading || selected.length === 0 || writtenChapters === 0}
           onClick={() => void handleExport()}
-          className={BUTTON_PRIMARY}
         >
           {loading ? '导出中…' : `导出选中格式（${selected.length}）`}
-        </button>
+        </Button>
         {writtenChapters === 0 && <span className="text-xs text-ink-warning">还没有正文可导出</span>}
       </div>
 
@@ -81,7 +81,11 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
           <div className="flex items-center gap-2">
             <span className="font-medium">导出完成</span>
             <span>共 {exportResult.files.length} 个文件</span>
-            <button type="button" onClick={() => void openExportDir(exportResult.dir)} className="ml-auto underline">
+            <button
+              type="button"
+              onClick={() => void openExportDir(exportResult.dir)}
+              className="ml-auto font-medium underline"
+            >
               打开目录
             </button>
           </div>
@@ -93,15 +97,15 @@ export default function ExportDialog({ onClose }: { onClose: () => void }) {
             ))}
           </ul>
           {exportResult.skippedChapters.length > 0 && (
-            <p className="mt-1 text-amber-700">已跳过无正文的章节：{exportResult.skippedChapters.join('、')}</p>
+            <p className="mt-1 text-ink-warning">已跳过无正文的章节：{exportResult.skippedChapters.join('、')}</p>
           )}
         </div>
       )}
 
       <div className="mt-4 flex justify-end">
-        <button type="button" onClick={onClose} className={BUTTON_GHOST}>
+        <Button variant="secondary" onClick={onClose}>
           完成
-        </button>
+        </Button>
       </div>
     </Modal>
   )
