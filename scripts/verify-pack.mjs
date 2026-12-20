@@ -56,6 +56,18 @@ const RUN_PROBES = [
   ['--smoke-core', 'CORE_OK'] // 核心写作闭环（M19 起取代旧 --smoke-m14）
 ]
 
+/** M19 补充：afterPack 裁掉的纯 DOM 界面用不到的可选运行库（不应再出现在解包目录） */
+const PRUNED_OPTIONAL = [
+  'dxcompiler.dll',
+  'dxil.dll',
+  'vk_swiftshader.dll',
+  'vk_swiftshader_icd.json',
+  'vulkan-1.dll'
+]
+
+/** 必需运行库（实测裁掉任意一个都会导致页面加载失败或渲染异常） */
+const REQUIRED_RUNTIME_FILES = ['ffmpeg.dll', 'd3dcompiler_47.dll', 'resources.pak', 'icudtl.dat']
+
 const results = []
 function check(name, ok) {
   results.push([name, ok])
@@ -65,6 +77,8 @@ function check(name, ok) {
 /* ---------------- 1. 产物结构 ---------------- */
 check('存在 release/win-unpacked/Inkwell.exe', existsSync(EXE))
 check('存在 resources/app.asar', existsSync(ASAR))
+for (const name of PRUNED_OPTIONAL) check(`可选运行库已裁剪：${name}`, !existsSync(join(UNPACKED_DIR, name)))
+for (const name of REQUIRED_RUNTIME_FILES) check(`必需运行库仍在：${name}`, existsSync(join(UNPACKED_DIR, name)))
 
 /* ---------------- 2. asar 白名单 ---------------- */
 let files = []

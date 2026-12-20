@@ -76,6 +76,7 @@ npm run dev             # 开发模式（热更新）
 npm run typecheck       # 双端类型检查
 npm run build           # 构建到 out/
 npm run smoke:all       # 构建一次并串行跑完 5 套自检
+npm run smoke:render    # 可选：开隐藏窗口加载渲染产物并截屏校验（需桌面会话）
 npm run dist:win        # 打包 Windows 安装包到 release/（NSIS）
 npm run verify:pack     # 打包层真实运行探针（asar 白名单 + 原生模块解包 + 真的跑打包版）
 npm run clean:release   # 清理唯一打包目录 release/（被占用时明确指出占用文件且不删任何东西）
@@ -101,6 +102,7 @@ npm run clean:release   # 清理唯一打包目录 release/（被占用时明确
 
 - `npm run smoke:all` 只构建一次，随后串行跑完 5 套；统一使用临时 userData 目录，不污染真实数据。
 - 说明：`smoke:ui` 运行在主进程，断言的是**构建产物里的界面契约**与 `ui_pref` 往返，不是 DOM 自动化；真实交互仍建议按上表流程手动走一遍。
+- 可选 `npm run smoke:render`（`--smoke-render`）：真的开一个隐藏 `BrowserWindow` 加载渲染产物，断言书架首屏文字 / 按钮存在 / `capturePage()` 截图非空白（写到 `%TEMP%\inkwell-render-smoke.png`）。不放进 `smoke:all` 与 CI 探针（CI 运行器无桌面会话，隐藏窗口抓帧不稳定），用于改动 Chromium 运行库后回归验证。
 
 ### 打包层真实运行探针（`npm run verify:pack`）
 
@@ -115,7 +117,8 @@ CI `size-watchdog` 已接入 typecheck、打包、体积门禁与 `verify:pack`�
 
 - `npm run dist:win` 产出 NSIS 安装包到唯一打包目录 `release/`（Windows x64，`perMachine:false`，可改安装目录）。
 - 体积门禁（CI）：安装包 ≤120MB、解包 ≤400MB、`release/` ≤550MB；`release/` 不允许 `*.tmp` 残留或多份安装包。
-- **v1.1.0 实测**：安装包 `Inkwell-1.1.0-x64-setup.exe` **约 89.5MB**（v1.0.1 为 90.4MB）；解包 **约 329MB**（v1.0.1 为 334.8MB）。其中约 99% 是 Electron 运行时（单个 `Inkwell.exe` 约 235MB），应用自身代码与依赖约 10MB —— asar 内只打包了 `better-sqlite3` / `drizzle-orm` / `zod`（含其必要传递依赖）与编译产物。
+- **v1.1.0 实测**：安装包 `Inkwell-1.1.0-x64-setup.exe` **约 82.3MB**（v1.0.1 为 90.4MB，−8.1MB）；解包 **约 297MB**（v1.0.1 为 334.8MB，−37.8MB）。其中约 99% 是 Electron 运行时（单个 `Inkwell.exe` 约 235MB），应用自身代码与依赖约 10MB —— asar 内只打包了 `better-sqlite3` / `drizzle-orm` / `zod`（含其必要传递依赖）与编译产物。
+- **可选运行库裁剪**（`scripts/after-pack.cjs`）：Inkwell 界面是纯 DOM/CSS，不使用 WebGPU / WebGL / Vulkan，打包后由 `afterPack` 移除 `dxcompiler.dll`、`dxil.dll`、`vk_swiftshader.dll`、`vk_swiftshader_icd.json`、`vulkan-1.dll`（约 32.2MB 未压缩）。**保留** `ffmpeg.dll`（实测 Electron 渲染进程启动依赖它）、`d3dcompiler_47.dll`（ANGLE/D3D11 着色器编译）与 Chromium 许可证文件。已用打包版 `--smoke-render` 正反验证：裁掉上述文件首屏渲染正常（截图非空白），裁掉 `ffmpeg.dll` 会直接加载失败；`verify:pack` 同时断言「5 项已裁 + 必需运行库仍在」。
 - 安装包**未做代码签名**，首次运行会有 SmartScreen 提示；需要签名时在 CI 注入 `CSC_LINK` / `CSC_KEY_PASSWORD` 即可。
 - **自动更新已随精简移除**：新版本手动下载安装包覆盖安装即可（覆盖安装不会丢数据）。
 
@@ -139,7 +142,7 @@ src/
     components/         # ui（统一组件层）、workspace（Binder / DraftEditor / BriefEditor / PipelineFooter / PipelineDialog）
     stores/             # Zustand appStore
     styles/global.css   # 设计令牌（浅 / 深）与基础样式
-scripts/                # smoke-all / verify-pack / clean-release / git-round / git-rollback
+scripts/                # smoke-all / verify-pack / after-pack / clean-release / git-round / git-rollback
 release/                # 唯一打包目录（gitignore）
 ```
 

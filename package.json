@@ -18,6 +18,7 @@
     "smoke:core": "electron-vite build && electron . --smoke-core",
     "smoke:model": "electron-vite build && electron . --smoke-model",
     "smoke:ui": "electron-vite build && electron . --smoke-ui",
+    "smoke:render": "electron-vite build && electron . --smoke-render",
     "smoke:all": "node scripts/smoke-all.mjs",
     "clean:release": "node scripts/clean-release.mjs",
     "verify:pack": "node scripts/verify-pack.mjs",

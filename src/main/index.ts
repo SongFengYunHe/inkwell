@@ -12,8 +12,10 @@ const isLlmSmokeRun = process.argv.includes('--smoke-llm')
 const isCoreSmokeRun = process.argv.includes('--smoke-core')
 const isModelSmokeRun = process.argv.includes('--smoke-model')
 const isUiSmokeRun = process.argv.includes('--smoke-ui')
+const isRenderSmokeRun = process.argv.includes('--smoke-render')
 
-const isAnySmokeRun = isSmokeRun || isLlmSmokeRun || isCoreSmokeRun || isModelSmokeRun || isUiSmokeRun
+const isAnySmokeRun =
+  isSmokeRun || isLlmSmokeRun || isCoreSmokeRun || isModelSmokeRun || isUiSmokeRun || isRenderSmokeRun
 
 // 冒烟自检使用独立目录，且不做书库引导（沿用固定库路径）
 if (isAnySmokeRun) {
@@ -84,6 +86,7 @@ app.whenReady().then(async () => {
     if (isCoreSmokeRun) return void (await import('./smoke-core')).runSmokeCore()
     if (isModelSmokeRun) return void (await import('./smoke-model')).runSmokeModel()
     if (isUiSmokeRun) return void (await import('./smoke-ui')).runSmokeUi()
+    if (isRenderSmokeRun) return void (await import('./smoke-render')).runSmokeRender()
     return
   }
 

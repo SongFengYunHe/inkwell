@@ -58,6 +58,9 @@ asarUnpack:
 
 compression: maximum
 removePackageScripts: true
+# M19 补充：打包后裁掉纯 DOM 界面用不到的可选运行库（WebGPU 着色器编译器 / SwiftShader / Vulkan / ffmpeg），
+# 清单与保留项见 scripts/after-pack.cjs；d3dcompiler_47.dll 与合规许可证文件保留。
+afterPack: scripts/after-pack.cjs
 # better-sqlite3 是 N-API 模块（ABI 稳定，Node 与 Electron 共用同一份二进制），
 # 无需按 Electron 版本重编译，也避免打包时联网拉取 Electron headers。
 npmRebuild: false
