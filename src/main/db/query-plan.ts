@@ -5,7 +5,7 @@ import { getRawSqlite } from './client'
  *
  * 计划书 §3.3 要求「热点查询加索引」并把回归固化进自检：只看 SQL 写对不够，
  * 还要确认 SQLite 真的走了索引而不是全表扫描（数据量一大就退化成 O(n)）。
- * 这里暴露 `explainQuery` / `usesFullScan`，供 smoke:m14 对热点查询做断言。
+ * 这里暴露 `explainQuery` / `usesFullScan`，供 smoke:core 对热点查询做断言。
  */
 interface QueryPlanRow {
   id: number

@@ -53,7 +53,7 @@ export const toast = {
   info(message: string, action?: ToastAction): string {
     return useToastStore.getState().push({ message, tone: 'info', action, duration: action ? 6000 : 4000 })
   },
-  /** 带操作按钮的提示（如「已移入回收站 / 撤销」） */
+  /** 带操作按钮的提示（如「继续 / 放弃」） */
   action(message: string, action: ToastAction, duration = 6000): string {
     return useToastStore.getState().push({ message, tone: 'info', action, duration })
   },

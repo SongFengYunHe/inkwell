@@ -82,7 +82,7 @@ function startMockServer(state: MockState): Promise<{ baseUrl: string; close: ()
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache',
-        Connection: 'keep-alive'
+        Connection: 'close'
       })
 
       const chars = Array.from(text)

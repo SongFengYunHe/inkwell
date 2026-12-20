@@ -89,13 +89,15 @@ export default function Settings() {
 
           {/* 关于 */}
           <section className="rounded-card border border-ink-border bg-ink-surface p-5 shadow-card">
-            <div className="flex items-center gap-3">
+            <h2 className="text-sm font-semibold text-ink-text">关于</h2>
+            <p className="mt-1 text-xs leading-5 text-ink-muted">版本信息与本地隐私说明。</p>
+            <div className="mt-4 flex items-center gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink-primary text-sm font-bold text-ink-on-primary">
                 I
               </span>
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-ink-text">Inkwell</h2>
-                <p className="text-xs text-ink-subtle">版本 1.0.1 · 本地优先的 AI 长篇小说写作工作台</p>
+                <p className="text-xs text-ink-subtle">版本 1.1.0 · 本地优先的 AI 长篇小说写作工作台</p>
               </div>
             </div>
 

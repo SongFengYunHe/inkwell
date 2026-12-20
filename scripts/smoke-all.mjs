@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * M14-C：统一 smoke runner —— 一条命令跑完全部自检套件。
+ * M19：统一 smoke runner —— 一条命令跑完 5 套自检。
  *
- * 为什么需要：历史上靠人工敲 foreach 逐套跑，漏跑很常见（计划书 §3.4）。
+ * 为什么需要：历史上靠人工敲 foreach 逐套跑，漏跑很常见。
  * 关键优化：`electron-vite build` **只跑一次**，随后串行执行各 `--smoke-*`，
  * 避免每套各自构建。
  *
@@ -18,11 +18,9 @@ const ROOT = process.cwd()
 const SUITES = [
   ['smoke', '--smoke'],
   ['smoke:llm', '--smoke-llm'],
-  ['smoke:m3', '--smoke-m3'],
-  ['smoke:m4', '--smoke-m4'],
-  ['smoke:m12', '--smoke-m12'],
-  ['smoke:m13', '--smoke-m13'],
-  ['smoke:m14', '--smoke-m14']
+  ['smoke:core', '--smoke-core'],
+  ['smoke:model', '--smoke-model'],
+  ['smoke:ui', '--smoke-ui']
 ]
 
 const isWin = process.platform === 'win32'
@@ -54,9 +52,8 @@ for (const [name, flag] of SUITES) {
 }
 
 console.log('\n[smoke:all] ———— 汇总 ————')
-if (failed.length === 0) {
-  console.log(`[smoke:all] 全部 ${SUITES.length} 套自检通过`)
-  process.exit(0)
+if (failed.length > 0) {
+  console.error(`[smoke:all] 失败：${failed.join('、')}`)
+  process.exit(1)
 }
-console.log(`[smoke:all] 失败 ${failed.length}/${SUITES.length}：${failed.join(', ')}`)
-process.exit(1)
+console.log(`[smoke:all] 全部 ${SUITES.length} 套自检通过`)

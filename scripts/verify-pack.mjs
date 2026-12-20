@@ -13,8 +13,9 @@
  *      drizzle-orm/pg-core/columns/enum.js），且原生模块已解到 app.asar.unpacked；
  *   3. 真实运行：把 win-unpacked 复制到 %TEMP%（**不就地运行** —— 就地跑会让下一次
  *      dist:win 的 clean:release 在删旧目录时 EBUSY），依次跑 `--smoke`（两遍，第二遍
- *      断言 PERSISTENCE_OK，验证打包版跨进程持久化）与 `--smoke-m14`
- *      （断言走真实的 better-sqlite3 原生模块 + drizzle 查询 + 迁移）。
+ *      断言 PERSISTENCE_OK，验证打包版跨进程持久化）与 `--smoke-core`
+ *      （M19 起取代旧 --smoke-m14：断言走真实的 better-sqlite3 原生模块 + drizzle 查询 +
+ *       迁移 + 核心写作闭环）。
  *
  * 用法：npm run dist:win && npm run verify:pack（或 npm run pack:dir 后直接跑）
  */
@@ -52,7 +53,7 @@ const NATIVE_UNPACKED = join(ASAR_UNPACKED, 'node_modules', 'better-sqlite3', 'p
 const RUN_PROBES = [
   ['--smoke', null], // 第一遍：新库会走 FIRST_RUN_OK，旧库会走 PERSISTENCE_OK，只断言「没有 FAILED」
   ['--smoke', 'PERSISTENCE_OK'], // 第二遍：数据必须跨进程读回
-  ['--smoke-m14', 'M14_SMOKE_OK']
+  ['--smoke-core', 'CORE_OK'] // 核心写作闭环（M19 起取代旧 --smoke-m14）
 ]
 
 const results = []

@@ -9,20 +9,11 @@ import { gracefulShutdown, isQuitting, registerInterval } from './lifecycle'
 
 const isSmokeRun = process.argv.includes('--smoke')
 const isLlmSmokeRun = process.argv.includes('--smoke-llm')
-const isM3SmokeRun = process.argv.includes('--smoke-m3')
-const isM4SmokeRun = process.argv.includes('--smoke-m4')
-const isM12SmokeRun = process.argv.includes('--smoke-m12')
-const isM13SmokeRun = process.argv.includes('--smoke-m13')
-const isM14SmokeRun = process.argv.includes('--smoke-m14')
+const isCoreSmokeRun = process.argv.includes('--smoke-core')
+const isModelSmokeRun = process.argv.includes('--smoke-model')
+const isUiSmokeRun = process.argv.includes('--smoke-ui')
 
-const isAnySmokeRun =
-  isSmokeRun ||
-  isLlmSmokeRun ||
-  isM3SmokeRun ||
-  isM4SmokeRun ||
-  isM12SmokeRun ||
-  isM13SmokeRun ||
-  isM14SmokeRun
+const isAnySmokeRun = isSmokeRun || isLlmSmokeRun || isCoreSmokeRun || isModelSmokeRun || isUiSmokeRun
 
 // 冒烟自检使用独立目录，且不做书库引导（沿用固定库路径）
 if (isAnySmokeRun) {
@@ -87,14 +78,12 @@ app.whenReady().then(async () => {
     initDatabase(dbFile)
     console.log(`[inkwell] database ready: ${dbFile}`)
 
-    // M12-B：各套自检按需动态 import，避免把 smoke 及其依赖（导出等）打进启动 bundle
+    // 各套自检按需动态 import，避免把 smoke 及其依赖（导出等）打进启动 bundle
     if (isSmokeRun) return (await import('./smoke')).runSmoke()
     if (isLlmSmokeRun) return void (await import('./smoke-llm')).runSmokeLlm()
-    if (isM3SmokeRun) return void (await import('./smoke-m3')).runSmokeM3()
-    if (isM4SmokeRun) return void (await import('./smoke-m4')).runSmokeM4()
-    if (isM12SmokeRun) return void (await import('./smoke-m12')).runSmokeM12()
-    if (isM13SmokeRun) return void (await import('./smoke-m13')).runSmokeM13()
-    if (isM14SmokeRun) return void (await import('./smoke-m14')).runSmokeM14()
+    if (isCoreSmokeRun) return void (await import('./smoke-core')).runSmokeCore()
+    if (isModelSmokeRun) return void (await import('./smoke-model')).runSmokeModel()
+    if (isUiSmokeRun) return void (await import('./smoke-ui')).runSmokeUi()
     return
   }
 

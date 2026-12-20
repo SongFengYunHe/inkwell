@@ -1,7 +1,7 @@
 name: release
 
-# 打 tag 即发布：构建 NSIS 安装包 + latest.yml / app-update.yml 到 GitHub Releases，
-# 供应用内的 electron-updater 自动更新使用（A4）。
+# 打 tag 即发布：构建 NSIS 安装包并上传到 GitHub Releases（v1.1.0 起已移除应用内自动更新，
+# 新版由用户手动下载安装包覆盖安装；latest.yml 仍随产物上传以兼容既有发布流程）。
 # 使用内置 GITHUB_TOKEN，无需额外配置密钥。
 on:
   push:
